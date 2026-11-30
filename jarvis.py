@@ -86,7 +86,7 @@ def handle_memory_command(command: str) -> str | None:
         if not memories:
             return "I do not have any saved memories."
         lines = [f"{key}: {value}" for key, value in sorted(memories.items())]
-        return "Here are your saved memories:\\n" + "\\n".join(lines)
+        return "Here are your saved memories:\n" + "\n".join(lines)
 
     return None
 
@@ -145,7 +145,7 @@ def run_voice_mode() -> None:
                 break
             time.sleep(0.2)
         except KeyboardInterrupt:
-            print("\\nVoice mode stopped.")
+            print("\nVoice mode stopped.")
             break
         except Exception as error:
             print(f"Voice mode error: {error}")
