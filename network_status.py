@@ -37,4 +37,4 @@ def get_network_status() -> str:
 
     if not lines:
         return "No active network adapter with a usable local IP address was found."
-    return "Active local network adapters:\\n" + "\\n".join(lines) + "\\n\\nThis reads local adapter data only; it does not test internet access."
+    return "Active local network adapters:\n" + "\n".join(lines) + "\n\nThis reads local adapter data only; it does not test internet access."
