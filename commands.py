@@ -11,6 +11,7 @@ import webbrowser
 import psutil
 
 from screen import capture_screen
+from network_status import get_network_status
 from vision import analyze_image
 
 
@@ -291,6 +292,21 @@ def execute(command: str) -> str | None:
     }:
 
         return _analyze_screen()
+
+
+    # --------------------------------------------------
+    # Local Network Status (read-only; no internet probe)
+    # --------------------------------------------------
+
+    if normalized in {
+        "network status",
+        "network information",
+        "network info",
+        "show network status",
+        "what is my network status",
+        "what's my network status",
+    }:
+        return get_network_status()
 
 
     # --------------------------------------------------
