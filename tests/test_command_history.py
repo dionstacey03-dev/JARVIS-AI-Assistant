@@ -11,7 +11,7 @@ class CommandHistoryTests(unittest.TestCase):
         self.assertEqual(history.previous(), "second")
         self.assertEqual(history.previous(), "first")
         self.assertEqual(history.next(), "second")
-        self.assertIsNone(history.next())
+        self.assertEqual(history.next(), "")
 
     def test_restores_unsent_draft(self):
         history = CommandHistory()
