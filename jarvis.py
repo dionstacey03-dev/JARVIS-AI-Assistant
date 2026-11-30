@@ -5,15 +5,24 @@ from __future__ import annotations
 import argparse
 import time
 
+from aliases import create_alias, load_aliases, remove_alias
+from memory import forget, get_all_memories, recall, remember, save_memory
+from conversation import clear_history, load_history
+
 
 
 EXIT_COMMANDS = {"exit", "quit", "goodbye", "shut down jarvis"}
+
+
+def execute(command: str):
+    """Lazy wrapper for built-in commands so diagnostics can load without desktop deps."""
+    from commands import execute as command_executor
+    return command_executor(command)
 CLEAR_HISTORY_CONFIRMATION = "confirm clear conversation history"
 _pending_clear_history = False
 
 
 def handle_conversation_command(command: str) -> str | None:
-    from conversation import clear_history, load_history
     """Show or clear local conversation history with explicit confirmation."""
     global _pending_clear_history
     normalized = command.casefold().strip()
@@ -62,7 +71,6 @@ _pending_clear_memories = False
 
 
 def handle_memory_command(command: str) -> str | None:
-    from memory import forget, get_all_memories, recall, remember, save_memory
     """Handle explicit save, recall, and privacy-control requests."""
     global _pending_clear_memories
     normalized = command.casefold().strip()
@@ -157,28 +165,24 @@ def process_command(command: str) -> tuple[str, bool]:
             return memory_response, False
 
         if normalized.startswith("create alias ") and " for " in normalized:
-            from aliases import create_alias
             definition = text[len("create alias "):]
             alias_name, target = definition.split(" for ", 1)
             _, message = create_alias(alias_name, target)
             return message, False
 
         if normalized.startswith("remove alias "):
-            from aliases import remove_alias
             alias_name = text[len("remove alias "):].strip()
             if remove_alias(alias_name):
                 return f"Removed alias '{alias_name}'.", False
             return f"I couldn't find the alias '{alias_name}'.", False
 
         if normalized in {"list aliases", "show aliases"}:
-            from aliases import load_aliases
             aliases = load_aliases()
             if not aliases:
                 return "You haven't created any command aliases yet.", False
             lines = [f"{name} -> {target}" for name, target in sorted(aliases.items())]
             return "Your command aliases are: " + "; ".join(lines), False
 
-        from commands import execute
         command_response = execute(text)
         if command_response is not None:
             return command_response, False
