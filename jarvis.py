@@ -7,15 +7,53 @@ import time
 
 from commands import execute
 from listen import listen
-from memory import recall, remember
+from memory import forget, get_all_memories, recall, remember, save_memory
 
 
 EXIT_COMMANDS = {"exit", "quit", "goodbye", "shut down jarvis"}
+CLEAR_CONFIRMATION = "confirm delete all memories"
+CLEAR_CANCELLATION = {"cancel", "cancel memory deletion", "no"}
+_pending_clear_memories = False
 
 
 def handle_memory_command(command: str) -> str | None:
-    """Handle explicit save and recall requests."""
+    """Handle explicit save, recall, and privacy-control requests."""
+    global _pending_clear_memories
     normalized = command.casefold().strip()
+
+    # The delete-all confirmation is deliberately valid for one request only.
+    if _pending_clear_memories:
+        _pending_clear_memories = False
+        if normalized == CLEAR_CONFIRMATION:
+            save_memory({})
+            return "All saved memories have been deleted."
+        if normalized in CLEAR_CANCELLATION:
+            return "Memory deletion cancelled. Your saved memories are unchanged."
+
+    if normalized in {"forget all memories", "delete all memories", "clear all memories"}:
+        _pending_clear_memories = True
+        return (
+            "This will delete every saved memory. Nothing has been deleted yet. "
+            f"To confirm, say: {CLEAR_CONFIRMATION}. "
+            "Say 'cancel' or give another command to cancel."
+        )
+
+    if normalized in {"forget my name", "delete my name"}:
+        removed = forget("name")
+        return "I have forgotten your name." if removed else "I do not have your name saved."
+
+    if normalized in {
+        "forget what i asked you to remember",
+        "forget what you asked me to remember",
+        "forget my last memory",
+        "delete my last memory",
+    }:
+        removed = forget("last_memory")
+        return (
+            "I have forgotten that saved memory."
+            if removed
+            else "I do not have that memory saved."
+        )
 
     if normalized.startswith("my name is "):
         name = command.strip()[len("my name is "):].strip()
@@ -35,17 +73,20 @@ def handle_memory_command(command: str) -> str | None:
         name = recall("name")
         return f"Your name is {name}." if name else "I do not know your name yet."
 
-    if normalized in {
-        "what did i ask you to remember",
-        "what did i tell you to remember",
-        "what do you remember",
-    }:
+    if normalized in {"what did i ask you to remember", "what did i tell you to remember"}:
         memory = recall("last_memory")
         return (
             f"You asked me to remember that {memory}."
             if memory
             else "You haven't asked me to remember anything yet."
         )
+
+    if normalized in {"what do you remember", "show my memories", "list my memories"}:
+        memories = get_all_memories()
+        if not memories:
+            return "I do not have any saved memories."
+        lines = [f"{key}: {value}" for key, value in sorted(memories.items())]
+        return "Here are your saved memories:\\n" + "\\n".join(lines)
 
     return None
 
@@ -104,7 +145,7 @@ def run_voice_mode() -> None:
                 break
             time.sleep(0.2)
         except KeyboardInterrupt:
-            print("\nJARVIS voice mode stopped.")
+            print("\\nVoice mode stopped.")
             break
         except Exception as error:
             print(f"Voice mode error: {error}")
