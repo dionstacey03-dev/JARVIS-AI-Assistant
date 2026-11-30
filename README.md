@@ -95,6 +95,10 @@ $env:JARVIS_VOICE = "en-US-GuyNeural"
 Type or say `help`, `commands`, `list commands`, or `what can you do`
 to see a concise list of built-in capabilities.
 
+## Copying responses
+
+Use the **Copy latest** control in the activity header to copy only the most recent JARVIS response to the system clipboard.
+
 ## Example commands
 
 - "Open YouTube", "Open Calculator", "Open File Explorer"

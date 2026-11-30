@@ -10,6 +10,7 @@ from tkinter import scrolledtext
 from jarvis import process_command
 from listen import listen
 from voice import speak
+from clipboard_utils import copy_text_to_clipboard
 from settings import get_setting, set_setting
 
 
@@ -41,6 +42,7 @@ class JarvisApp(tk.Tk):
         self.clock = tk.StringVar()
         self._busy = False
         self._closing = False
+        self.latest_response = ""
         self._build_ui()
         self._add_message("JARVIS", "Systems initialized. What can I help you with?", "assistant")
         self._update_clock()
@@ -66,6 +68,8 @@ class JarvisApp(tk.Tk):
         tk.Label(title_row, text="ACTIVITY", font=("Segoe UI", 10, "bold"), bg=self.SURFACE, fg=self.MUTED).pack(side="left")
         self.clear_button = self._text_button(title_row, "Clear", self._clear_activity)
         self.clear_button.pack(side="right")
+        self.copy_button = self._text_button(title_row, "Copy latest", self._copy_latest_response)
+        self.copy_button.pack(side="right", padx=(0, 12))
         self.transcript = scrolledtext.ScrolledText(
             console, wrap="word", state="disabled", relief="flat", bd=0,
             font=("Segoe UI", 11), bg=self.SURFACE, fg=self.TEXT,
@@ -197,6 +201,13 @@ class JarvisApp(tk.Tk):
         self.transcript.configure(state="disabled")
         self.transcript.see("end")
 
+    def _copy_latest_response(self) -> None:
+        if not self.latest_response:
+            self.status_detail.set("No JARVIS response to copy yet")
+            return
+        copy_text_to_clipboard(self, self.latest_response)
+        self.status_detail.set("Latest response copied to clipboard")
+
     def _clear_activity(self) -> None:
         if self._busy:
             return
@@ -228,6 +239,7 @@ class JarvisApp(tk.Tk):
     def _complete_response(self, response: str, should_exit: bool) -> None:
         if self._closing:
             return
+        self.latest_response = response
         self._add_message("JARVIS", response, "assistant")
         self._set_state("ONLINE", "Ready for your next request")
         if self.voice_enabled.get() and response:
