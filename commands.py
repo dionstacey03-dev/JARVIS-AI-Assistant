@@ -159,6 +159,26 @@ def _uptime_status() -> str:
     return "Your computer has been running for " + ", ".join(parts) + "."
 
 
+def _top_processes(limit: int = 3) -> str:
+    """Report the processes currently using the most memory."""
+    processes = []
+    for process in psutil.process_iter(["pid", "name", "memory_info"]):
+        try:
+            info = process.info
+            memory_info = info.get("memory_info")
+            if not memory_info:
+                continue
+            memory_mb = memory_info.rss / (1024 ** 2)
+            processes.append((memory_mb, info.get("name") or "Unknown", info.get("pid")))
+        except (psutil.Error, OSError, AttributeError, TypeError):
+            continue
+    if not processes:
+        return "I could not read process information on this computer."
+    processes.sort(key=lambda item: item[0], reverse=True)
+    lines = [f"{name} (PID {pid}): {memory_mb:.0f} MB" for memory_mb, name, pid in processes[:limit]]
+    return "Top memory-using processes: " + "; ".join(lines) + "."
+
+
 # --------------------------------------------------
 # System Health
 # --------------------------------------------------
@@ -408,7 +428,21 @@ def execute(command: str, _resolve_alias: bool = True) -> str | None:
         return get_top_cpu_processes()
 
 
+        # --------------------------------------------------
+    # Top Memory Processes
     # --------------------------------------------------
+
+    if normalized in {
+        "top processes",
+        "process status",
+        "most memory usage",
+        "memory hogs",
+        "which apps use the most memory",
+    }:
+        return _top_processes()
+
+
+# --------------------------------------------------
     # System Health
     # --------------------------------------------------
 

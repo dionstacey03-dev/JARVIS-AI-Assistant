@@ -55,6 +55,21 @@ class CommandTests(unittest.TestCase):
         with patch.object(commands.shutil, "disk_usage", side_effect=OSError("unavailable")):
             self.assertIn("could not read disk space", commands.execute("disk space"))
 
+    def test_top_processes_lists_highest_memory_first(self):
+        from types import SimpleNamespace
+        process_list = [
+            SimpleNamespace(info={"pid": 10, "name": "SmallApp", "memory_info": SimpleNamespace(rss=20 * 1024 ** 2)}),
+            SimpleNamespace(info={"pid": 20, "name": "LargeApp", "memory_info": SimpleNamespace(rss=100 * 1024 ** 2)}),
+        ]
+        with patch.object(commands.psutil, "process_iter", return_value=process_list):
+            result = commands.execute("top processes")
+        self.assertIn("LargeApp (PID 20): 100 MB", result)
+        self.assertLess(result.index("LargeApp"), result.index("SmallApp"))
+
+    def test_top_processes_handles_no_readable_processes(self):
+        with patch.object(commands.psutil, "process_iter", return_value=[]):
+            self.assertEqual(commands.execute("process status"), "I could not read process information on this computer.")
+
     def test_unknown_command_is_not_claimed_as_executed(self):
         self.assertIsNone(commands.execute("do something impossible"))
 
