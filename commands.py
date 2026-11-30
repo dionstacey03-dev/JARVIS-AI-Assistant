@@ -11,6 +11,8 @@ import webbrowser
 
 import psutil
 
+from aliases import resolve_alias
+
 from screen import capture_screen
 from network_status import get_network_status
 from vision import analyze_image
@@ -195,6 +197,10 @@ def execute(command: str) -> str | None:
     """Execute a recognized JARVIS command."""
 
     normalized = command.casefold().strip()
+
+    alias_target = resolve_alias(normalized)
+    if alias_target:
+        return execute(alias_target)
 
     if normalized in {"help", "commands", "list commands", "what can you do", "what can jarvis do"}:
         return _command_help()

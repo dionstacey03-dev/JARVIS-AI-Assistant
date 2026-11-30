@@ -36,6 +36,12 @@ class CommandTests(unittest.TestCase):
     def test_help_aliases_are_case_insensitive(self):
         self.assertEqual(commands.execute("commands"), commands.execute("help"))
 
+    def test_custom_alias_dispatches_to_safe_builtin(self):
+        with patch.object(commands, "resolve_alias", side_effect=lambda command: "open github" if command == "my shortcut" else None):
+            with patch.object(commands.webbrowser, "open") as open_browser:
+                self.assertEqual(commands.execute("my shortcut"), "Opening Github.")
+        open_browser.assert_called_once_with("https://github.com")
+
     def test_unknown_command_is_not_claimed_as_executed(self):
         self.assertIsNone(commands.execute("do something impossible"))
 
