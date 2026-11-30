@@ -10,6 +10,7 @@ from tkinter import scrolledtext
 from jarvis import process_command
 from listen import listen
 from voice import speak
+from settings import get_setting, set_setting
 
 
 class JarvisApp(tk.Tk):
@@ -34,7 +35,7 @@ class JarvisApp(tk.Tk):
         self.configure(bg=self.BG)
         self.option_add("*tearOff", False)
 
-        self.voice_enabled = tk.BooleanVar(value=True)
+        self.voice_enabled = tk.BooleanVar(value=bool(get_setting('voice_responses', True)))
         self.status = tk.StringVar(value="ONLINE")
         self.status_detail = tk.StringVar(value="Ready for your next request")
         self.clock = tk.StringVar()
@@ -115,9 +116,18 @@ class JarvisApp(tk.Tk):
         self._divider(sidebar).pack(fill="x", padx=20, pady=(18, 13))
         tk.Checkbutton(sidebar, text="Voice responses", variable=self.voice_enabled, selectcolor=self.SURFACE_ALT,
                        activebackground=self.SURFACE, activeforeground=self.TEXT, bg=self.SURFACE, fg=self.TEXT,
-                       font=("Segoe UI", 10), bd=0, highlightthickness=0, cursor="hand2").pack(anchor="w", padx=16)
+                       font=("Segoe UI", 10), bd=0, highlightthickness=0, cursor="hand2",
+                       command=self._save_voice_preference).pack(anchor="w", padx=16)
         tk.Label(sidebar, text="Enter to send  •  Esc to clear", font=("Segoe UI", 8), bg=self.SURFACE, fg=self.MUTED).pack(anchor="w", padx=20, pady=(8, 0))
         self._build_dashboard(sidebar)
+
+    def _save_voice_preference(self) -> None:
+        """Persist the voice response toggle for the next launch."""
+        try:
+            set_setting("voice_responses", bool(self.voice_enabled.get()))
+            self.status_detail.set("Voice responses preference saved")
+        except OSError:
+            self.status_detail.set("Could not save voice preference")
 
     def _build_dashboard(self, sidebar: tk.Frame) -> None:
         """Show read-only local telemetry and integration readiness."""
