@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import platform
 import subprocess
+import time
 import urllib.parse
 import webbrowser
 
@@ -125,6 +126,29 @@ def _battery_status() -> str:
         f"Your battery is at {percentage} percent "
         f"{status}"
     )
+
+
+# --------------------------------------------------
+# Uptime
+# --------------------------------------------------
+
+def _uptime_status() -> str:
+    """Return how long the computer has been running."""
+
+    elapsed = max(0, int(time.time() - psutil.boot_time()))
+    days, remainder = divmod(elapsed, 86400)
+    hours, remainder = divmod(remainder, 3600)
+    minutes = remainder // 60
+
+    parts = []
+    if days:
+        parts.append(f"{days} day" + ("s" if days != 1 else ""))
+    if hours:
+        parts.append(f"{hours} hour" + ("s" if hours != 1 else ""))
+    if minutes or not parts:
+        parts.append(f"{minutes} minute" + ("s" if minutes != 1 else ""))
+
+    return "Your computer has been running for " + ", ".join(parts) + "."
 
 
 # --------------------------------------------------
@@ -260,6 +284,20 @@ def execute(command: str) -> str | None:
     }:
 
         return _battery_status()
+
+
+    # --------------------------------------------------
+    # Uptime
+    # --------------------------------------------------
+
+    if normalized in {
+        "uptime",
+        "system uptime",
+        "computer uptime",
+        "how long has my computer been running",
+    }:
+
+        return _uptime_status()
 
 
     # --------------------------------------------------
