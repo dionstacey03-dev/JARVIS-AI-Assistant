@@ -15,6 +15,7 @@ from aliases import resolve_alias
 
 from screen import capture_screen
 from network_status import get_network_status
+from startup_inventory import get_startup_apps
 from vision import analyze_image
 
 
@@ -246,6 +247,20 @@ def execute(command: str, _resolve_alias: bool = True) -> str | None:
             _open_application(application)
 
             return f"Opening {name.title()}."
+
+
+    # --------------------------------------------------
+    # Startup application inventory (read-only)
+    # --------------------------------------------------
+
+    if normalized in {
+        "startup apps",
+        "startup applications",
+        "what apps start with windows",
+        "which apps start with windows",
+        "show startup apps",
+    }:
+        return get_startup_apps()
 
 
     # --------------------------------------------------
