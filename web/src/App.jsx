@@ -26,8 +26,17 @@ function App(){
   useEffect(()=>{ endRef.current?.scrollIntoView({behavior:'smooth'}) },[messages,sending])
   async function checkApi(){
     if(!API){setApi('offline');setApiInfo({detail:'Backend URL not configured'});return}
-    try{ const r=await fetch(API+'/api/health'); if(!r.ok) throw new Error('API unavailable'); const d=await r.json(); setApi(d.status==='ok'?'online':'offline'); setApiInfo(d) }
-    catch{setApi('offline');setApiInfo({detail:'Could not reach the backend'})}
+    try{
+      const r=await fetch(API+'/api/status',{signal:AbortSignal.timeout(5000)})
+      if(!r.ok) throw new Error('API unavailable')
+      const d=await r.json()
+      const configured=d.status==='ok'&&d.cloud_configured===true
+      setApi(configured?'online':'offline')
+      setApiInfo({...d,detail:configured?'Cloud API configured and reachable':'Backend reachable, but cloud credentials or provider configuration are missing'})
+    }catch{
+      setApi('offline')
+      setApiInfo({detail:'Could not reach the backend or its status endpoint'})
+    }
   }
   async function checkLocal(){
     try{
@@ -45,7 +54,7 @@ function App(){
     if(providerMode!=='local'){
       try{
         if(!API) throw new Error('Cloud API URL is not configured.')
-        const response=await fetch(API+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+cloudToken},body:JSON.stringify({messages:history})})
+        const response=await fetch(API+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+cloudToken},body:JSON.stringify({messages:history}),signal:AbortSignal.timeout(60000)})
         const data=await response.json()
         if(!response.ok) throw new Error(data.detail||'Cloud AI request failed.')
         setActiveProvider('cloud')
@@ -60,7 +69,7 @@ function App(){
         setActiveProvider('none');setSending(false);return
       }
       try{
-        const response=await fetch(LOCAL_API+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+localToken},body:JSON.stringify({messages:history})})
+        const response=await fetch(LOCAL_API+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+localToken},body:JSON.stringify({messages:history}),signal:AbortSignal.timeout(125000)})
         const data=await response.json()
         if(!response.ok) throw new Error(data.detail||'Local Ollama request failed.')
         setActiveProvider('local')

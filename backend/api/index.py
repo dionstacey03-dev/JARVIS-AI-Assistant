@@ -1,6 +1,8 @@
 import hmac
 import os
 import time
+import ipaddress
+from urllib.parse import urlsplit
 from typing import Literal
 
 import httpx
@@ -12,6 +14,22 @@ ACCESS_TOKEN = os.getenv("JARVIS_API_ACCESS_TOKEN", "")
 RATE_LIMIT_MAX_REQUESTS = 20
 RATE_LIMIT_WINDOW_SECONDS = 900
 _rate_limit = {"count": 0, "reset_at": 0.0}
+
+def validated_provider_base_url() -> str:
+    """Validate the configured OpenAI-compatible provider URL before sending secrets."""
+    base = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").strip().rstrip("/")
+    parsed = urlsplit(base)
+    hostname = (parsed.hostname or "").lower()
+    loopback = hostname == "localhost"
+    try:
+        loopback = loopback or ipaddress.ip_address(hostname).is_loopback
+    except ValueError:
+        pass
+    if not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
+        raise HTTPException(status_code=503, detail="OPENAI_BASE_URL is invalid.")
+    if parsed.scheme != "https" and not (parsed.scheme == "http" and loopback):
+        raise HTTPException(status_code=503, detail="OPENAI_BASE_URL must use HTTPS; HTTP is allowed only for loopback development.")
+    return base
 
 def verify_cloud_access(authorization: str | None) -> None:
     if len(ACCESS_TOKEN) < 32:
@@ -55,7 +73,11 @@ async def health():
 
 @app.get("/api/status")
 async def status():
-    cloud_configured = bool(os.getenv("OPENAI_API_KEY")) and len(ACCESS_TOKEN) >= 32
+    cloud_configured = bool(os.getenv("OPENAI_API_KEY", "").strip()) and len(ACCESS_TOKEN) >= 32
+    try:
+        validated_provider_base_url()
+    except HTTPException:
+        cloud_configured = False
     return {
         "status": "ok",
         "service": "jarvis-api",
@@ -90,7 +112,7 @@ async def chat(payload: ChatRequest, authorization: str | None = Header(default=
             detail="Cloud AI is not configured. Add OPENAI_API_KEY to the Vercel API project's environment variables, or use Local only with the companion running.",
         )
 
-    base_url = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
+    base_url = validated_provider_base_url()
     model = os.getenv("JARVIS_MODEL", "gpt-4o-mini")
     system_prompt = (
         "You are JARVIS, a clear, capable and safety-conscious personal AI assistant. "

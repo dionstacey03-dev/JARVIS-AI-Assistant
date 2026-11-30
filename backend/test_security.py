@@ -35,6 +35,21 @@ class CloudAccessTests(unittest.TestCase):
         with patch.object(api, "ACCESS_TOKEN", secret):
             api.verify_cloud_access("Bearer " + secret)
 
+    def test_provider_url_requires_https_except_loopback(self):
+        with patch.dict("os.environ", {"OPENAI_BASE_URL": "http://api.example.com/v1"}):
+            with self.assertRaises(HTTPException) as raised:
+                api.validated_provider_base_url()
+        self.assertEqual(raised.exception.status_code, 503)
+
+    def test_provider_url_allows_loopback_http(self):
+        with patch.dict("os.environ", {"OPENAI_BASE_URL": "http://127.0.0.1:1234/v1"}):
+            self.assertEqual(api.validated_provider_base_url(), "http://127.0.0.1:1234/v1")
+
+    def test_provider_url_rejects_credentials(self):
+        with patch.dict("os.environ", {"OPENAI_BASE_URL": "https://user:pass@example.com/v1"}):
+            with self.assertRaises(HTTPException):
+                api.validated_provider_base_url()
+
     def test_request_limit_is_enforced(self):
         secret = "s" * 40
         with patch.object(api, "ACCESS_TOKEN", secret), patch.object(api, "RATE_LIMIT_MAX_REQUESTS", 1):

@@ -5,6 +5,14 @@ import app as companion
 from fastapi import HTTPException
 
 class CompanionSecurityTests(unittest.TestCase):
+    def test_ollama_url_requires_loopback(self):
+        for url in ("http://192.168.1.20:11434", "https://localhost:11434", "http://user:pass@localhost:11434"):
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                companion.validate_ollama_base_url(url)
+
+    def test_ollama_url_accepts_loopback(self):
+        self.assertEqual(companion.validate_ollama_base_url("http://localhost:11434"), "http://localhost:11434")
+
     def test_missing_token_fails_closed(self):
         with patch.object(companion, "TOKEN", ""):
             with self.assertRaises(HTTPException) as raised:
