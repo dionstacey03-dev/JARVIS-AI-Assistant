@@ -68,6 +68,14 @@ Start the desktop command center:
 python jarvis.py
 ```
 
+Run setup diagnostics before launching JARVIS:
+
+```powershell
+python jarvis.py --diagnostics
+```
+
+This checks software availability only; it does not test physical audio devices or whether a local model is running.
+
 Start hands-free wake-word mode:
 
 ```powershell

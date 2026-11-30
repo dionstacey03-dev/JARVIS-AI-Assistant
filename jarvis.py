@@ -5,14 +5,19 @@ from __future__ import annotations
 import argparse
 import time
 
-from commands import execute
 from aliases import create_alias, load_aliases, remove_alias
-from listen import listen
 from memory import forget, get_all_memories, recall, remember, save_memory
 from conversation import clear_history, load_history
 
 
+
 EXIT_COMMANDS = {"exit", "quit", "goodbye", "shut down jarvis"}
+
+
+def execute(command: str):
+    """Lazy wrapper for built-in commands so diagnostics can load without desktop deps."""
+    from commands import execute as command_executor
+    return command_executor(command)
 CLEAR_HISTORY_CONFIRMATION = "confirm clear conversation history"
 _pending_clear_history = False
 
@@ -198,6 +203,7 @@ def process_command(command: str) -> tuple[str, bool]:
 
 def run_voice_mode() -> None:
     """Run the hands-free wake-word interaction loop."""
+    from listen import listen
     from voice import speak
     from wakeword import wait_for_wake_word
 
@@ -227,11 +233,21 @@ def run_voice_mode() -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="JARVIS desktop voice assistant")
     parser.add_argument(
+        "--diagnostics",
+        action="store_true",
+        help="Check setup dependencies and print a read-only report",
+    )
+    parser.add_argument(
         "--voice",
         action="store_true",
         help="Start hands-free wake-word mode instead of the desktop interface",
     )
     args = parser.parse_args()
+
+    if args.diagnostics:
+        from diagnostics import format_report
+        print(format_report())
+        return
 
     if args.voice:
         run_voice_mode()
