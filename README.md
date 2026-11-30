@@ -200,3 +200,14 @@ JARVIS can inspect and clear its bounded local conversation history:
 
 Clearing conversation history does not delete saved personal memories in
 `data/memory.json`. The confirmation applies to the next request only.
+
+
+## Persistent desktop preferences
+
+The desktop command center remembers whether **Voice responses** is enabled.
+The preference is stored locally in `data/settings.json` and restored on the
+next launch. If the settings file is missing or invalid, JARVIS uses the
+default setting (voice responses enabled).
+
+This file contains app preferences, not conversation history or personal
+memories, and is excluded from Git with the local `data/` directory.
