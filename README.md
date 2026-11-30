@@ -82,6 +82,11 @@ Set a different Edge TTS voice:
 $env:JARVIS_VOICE = "en-US-GuyNeural"
 ```
 
+## Command help
+
+Type or say `help`, `commands`, `list commands`, or `what can you do`
+to see a concise list of built-in capabilities.
+
 ## Example commands
 
 - "Open YouTube", "Open Calculator", "Open File Explorer"
