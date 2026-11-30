@@ -155,10 +155,24 @@ def _analyze_screen() -> str:
 # Main Command Processor
 # --------------------------------------------------
 
+def _command_help() -> str:
+    """Return a concise, accurate list of supported built-in commands."""
+    return (
+        "Here are some things I can do: open YouTube, Google, or GitHub; "
+        "open Notepad, Calculator, Paint, Command Prompt, or File Explorer; "
+        "search Google or YouTube for a topic; tell you the time, date, "
+        "system information, or battery status; and analyze what is on your screen. "
+        "Try: 'search Google for Python tutorials'."
+    )
+
+
 def execute(command: str) -> str | None:
     """Execute a recognized JARVIS command."""
 
     normalized = command.casefold().strip()
+
+    if normalized in {"help", "commands", "list commands", "what can you do", "what can jarvis do"}:
+        return _command_help()
 
     # --------------------------------------------------
     # Open Websites
