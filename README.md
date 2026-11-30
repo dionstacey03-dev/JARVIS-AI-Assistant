@@ -115,6 +115,32 @@ Use the **Copy latest** control in the activity header to copy only the most rec
 
 Adjust transcript and command-input text size using **A−** and **A+**. Keyboard shortcuts: Ctrl+- to decrease, Ctrl++ or Ctrl+= to increase, and Ctrl+0 to reset. Text scaling is session-only and does not change Windows display scaling.
 
+## Optional offline speech recognition (Vosk)
+
+Google speech recognition remains the default. To keep voice input local, install the optional Vosk dependency:
+
+```powershell
+pip install -r requirements-voice-offline.txt
+```
+
+Download a Vosk language model from [the official Vosk model list](https://alphacephei.com/vosk/models), extract it to a folder on your PC, then set the provider and model directory in PowerShell before launching JARVIS:
+
+```powershell
+$env:JARVIS_STT_PROVIDER = "vosk"
+$env:JARVIS_VOSK_MODEL_PATH = "C:\Users\YourUser\Models\vosk-model-small-en-us-0.15"
+python jarvis.py
+```
+
+Use the actual path of the extracted model folder. The model is loaded locally and cached for subsequent voice commands. If the Vosk package or model is missing, JARVIS reports the configuration error and does **not** silently send audio to Google.
+
+To return to the existing online recognizer:
+
+```powershell
+$env:JARVIS_STT_PROVIDER = "google"
+```
+
+The Audio diagnostics panel identifies the selected recognition provider and whether the configured model directory exists. Vosk makes speech recognition offline; Edge TTS remains an online service for spoken replies.
+
 ## Example commands
 
 - "Open YouTube", "Open Calculator", "Open File Explorer"
@@ -132,8 +158,8 @@ Adjust transcript and command-input text size using **A−** and **A+**. Keyboar
 ## Privacy and limitations
 
 - Explicit memories are stored locally in `data/memory.json`; this folder is excluded from Git.
-- Speech recognition uses Google's online recognition service and requires internet access.
-- Edge TTS sends text to Microsoft's online speech service.
+- Speech recognition defaults to Google's online service. With `JARVIS_STT_PROVIDER=vosk` and a local model, wake-word and command transcription run locally; audio is not sent to Google.
+- Edge TTS sends response text to Microsoft's online speech service, including when Vosk recognition is selected.
 - Ollama language and vision inference run locally after the models are downloaded.
 - Screen analysis captures the current desktop and sends the image to the configured local Ollama vision model. Use this only when appropriate for the content visible on screen.
 
