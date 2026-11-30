@@ -7,6 +7,7 @@ JARVIS is a local-first Windows desktop assistant built with Python. It combines
 - Desktop command center with typed requests, activity history, quick actions, and a live clock
 - Optional hands-free wake-word mode ("Hey Jarvis", "Okay Jarvis")
 - Common Windows application and website launching
+- Read-only Windows startup-app inventory (names only; no changes)
 - Read-only local network status (active adapters and local IP addresses)
 - Google and YouTube search shortcuts
 - User-defined command aliases for supported built-in actions
@@ -100,6 +101,7 @@ to see a concise list of built-in capabilities.
 - "My name is [name]", "What is my name?"
 - "Remember that [information]", "What do you remember?"
 - "What is on my screen?"
+- "Startup apps", "Which apps start with Windows?"
 - "Goodbye"
 
 ## Privacy and limitations
@@ -236,3 +238,11 @@ are not accepted. Up to 50 aliases are supported.
 ## Export conversation history
 
 Type or say `export conversation history` to create a timestamped JSON backup of your saved local conversation turns. The export is written under `data/exports/` and stays on this computer; it is not uploaded. Treat the backup as private because it may contain personal conversation content.
+
+
+## Windows startup inventory
+
+Ask JARVIS "startup apps" to list named entries from the current-user and
+machine-wide Windows Run registry keys. The report is read-only and displays entry
+names only; it does not reveal registry command strings, launch anything, or modify
+startup settings. It is available on Windows only.
