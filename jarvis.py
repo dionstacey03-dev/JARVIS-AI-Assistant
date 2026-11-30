@@ -8,9 +8,57 @@ import time
 from commands import execute
 from listen import listen
 from memory import forget, get_all_memories, recall, remember, save_memory
+from conversation import clear_history, load_history
 
 
 EXIT_COMMANDS = {"exit", "quit", "goodbye", "shut down jarvis"}
+CLEAR_HISTORY_CONFIRMATION = "confirm clear conversation history"
+_pending_clear_history = False
+
+
+def handle_conversation_command(command: str) -> str | None:
+    """Show or clear local conversation history with explicit confirmation."""
+    global _pending_clear_history
+    normalized = command.casefold().strip()
+
+    if _pending_clear_history:
+        _pending_clear_history = False
+        if normalized == CLEAR_HISTORY_CONFIRMATION:
+            clear_history()
+            return "Local conversation history has been cleared."
+        if normalized in {"cancel", "cancel clearing history", "no"}:
+            return "Conversation history deletion cancelled."
+
+    if normalized in {
+        "show recent conversation",
+        "show conversation history",
+        "view conversation history",
+        "what was our recent conversation",
+    }:
+        history = load_history()
+        if not history:
+            return "There is no saved conversation history."
+        recent = history[-10:]
+        lines = [
+            f"{item['role'].title()}: {item['content'][:500]}"
+            for item in recent
+        ]
+        return "Recent local conversation history:\\n" + "\\n".join(lines)
+
+    if normalized in {
+        "clear conversation history",
+        "delete conversation history",
+        "forget our conversation",
+    }:
+        _pending_clear_history = True
+        return (
+            "This will clear saved conversation history only; saved memories will remain. "
+            "Nothing has been deleted yet. To confirm, say: "
+            f"{CLEAR_HISTORY_CONFIRMATION}. Say 'cancel' or send another command to cancel."
+        )
+
+    return None
+
 CLEAR_CONFIRMATION = "confirm delete all memories"
 CLEAR_CANCELLATION = {"cancel", "cancel memory deletion", "no"}
 _pending_clear_memories = False
@@ -102,6 +150,10 @@ def process_command(command: str) -> tuple[str, bool]:
         return "Goodbye. JARVIS is shutting down.", True
 
     try:
+        conversation_response = handle_conversation_command(text)
+        if conversation_response is not None:
+            return conversation_response, False
+
         memory_response = handle_memory_command(text)
         if memory_response is not None:
             return memory_response, False
