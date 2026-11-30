@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import platform
+import shutil
 import subprocess
 import time
 import urllib.parse
@@ -331,6 +332,33 @@ def execute(command: str, _resolve_alias: bool = True) -> str | None:
     }:
 
         return _battery_status()
+
+
+    # --------------------------------------------------
+    # Disk Space
+    # --------------------------------------------------
+
+    if normalized in {
+        "disk space",
+        "storage status",
+        "storage information",
+        "disk information",
+        "how much storage do i have",
+        "how much disk space is left",
+    }:
+        try:
+            usage = shutil.disk_usage(".")
+            total_gb = usage.total / (1024 ** 3)
+            used_gb = (usage.total - usage.free) / (1024 ** 3)
+            free_gb = usage.free / (1024 ** 3)
+            percent = round((usage.total - usage.free) / usage.total * 100) if usage.total else 0
+            return (
+                f"Disk usage: {percent} percent. "
+                f"{used_gb:.1f} GB used of {total_gb:.1f} GB; "
+                f"{free_gb:.1f} GB free on the current drive."
+            )
+        except (OSError, ValueError):
+            return "I could not read disk space information."
 
 
     # --------------------------------------------------

@@ -42,6 +42,19 @@ class CommandTests(unittest.TestCase):
                 self.assertEqual(commands.execute("my shortcut"), "Opening Github.")
         open_browser.assert_called_once_with("https://github.com")
 
+    def test_disk_space_command_reports_current_drive(self):
+        usage = type("Usage", (), {"total": 100 * 1024**3, "free": 25 * 1024**3})()
+        with patch.object(commands.shutil, "disk_usage", return_value=usage) as disk_usage:
+            result = commands.execute("disk space")
+        self.assertIn("75 percent", result)
+        self.assertIn("75.0 GB used of 100.0 GB", result)
+        self.assertIn("25.0 GB free", result)
+        disk_usage.assert_called_once_with(".")
+
+    def test_disk_space_handles_query_failure(self):
+        with patch.object(commands.shutil, "disk_usage", side_effect=OSError("unavailable")):
+            self.assertIn("could not read disk space", commands.execute("disk space"))
+
     def test_unknown_command_is_not_claimed_as_executed(self):
         self.assertIsNone(commands.execute("do something impossible"))
 
