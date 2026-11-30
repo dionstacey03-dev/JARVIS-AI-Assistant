@@ -38,7 +38,7 @@ def set_setting(key: str, value: Any) -> None:
             prefix=".settings-", suffix=".tmp", delete=False,
         ) as file:
             json.dump(settings, file, indent=2, ensure_ascii=False, sort_keys=True)
-            file.write("\\n")
+            file.write("\n")
             temp_path = file.name
         os.replace(temp_path, SETTINGS_FILE)
     finally:
