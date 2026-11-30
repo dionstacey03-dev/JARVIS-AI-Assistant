@@ -13,6 +13,7 @@ from voice import speak
 from clipboard_utils import copy_text_to_clipboard
 from settings import get_setting, set_setting
 from font_scale import adjust_scale, scaled_size
+from command_history import CommandHistory
 
 
 class JarvisApp(tk.Tk):
@@ -42,6 +43,7 @@ class JarvisApp(tk.Tk):
         self.status = tk.StringVar(value="ONLINE")
         self.status_detail = tk.StringVar(value="Ready for your next request")
         self.clock = tk.StringVar()
+        self.command_history = CommandHistory()
         self._busy = False
         self._closing = False
         self.latest_response = ""
@@ -101,6 +103,8 @@ class JarvisApp(tk.Tk):
         self.input.pack(fill="x", padx=16, pady=13)
         self.input.bind("<Return>", lambda _: self.submit())
         self.input.bind("<Escape>", lambda _: self.input.delete(0, "end"))
+        self.input.bind("<Up>", self._history_previous)
+        self.input.bind("<Down>", self._history_next)
         self.input.focus_set()
         self.font_down_button = self._button(composer, "A−", lambda: self._change_font_scale(-0.1), small=True)
         self.font_down_button.pack(side="left", padx=(0, 5))
@@ -242,6 +246,20 @@ class JarvisApp(tk.Tk):
         self.transcript.configure(state="disabled")
         self._add_message("JARVIS", "Activity log cleared. I am ready when you are.", "assistant")
 
+    def _history_previous(self, _event: object = None) -> str:
+        recalled = self.command_history.previous(self.input.get())
+        if recalled is not None:
+            self.input.delete(0, "end")
+            self.input.insert(0, recalled)
+        return "break"
+
+    def _history_next(self, _event: object = None) -> str:
+        recalled = self.command_history.next()
+        if recalled is not None:
+            self.input.delete(0, "end")
+            self.input.insert(0, recalled)
+        return "break"
+
     def submit(self, command: str | None = None) -> None:
         if self._busy or self._closing:
             return
@@ -249,6 +267,7 @@ class JarvisApp(tk.Tk):
         if not text:
             self.input.focus_set()
             return
+        self.command_history.record(text)
         self.input.delete(0, "end")
         self._add_message("YOU", text, "user")
         self._set_state("PROCESSING", "Working on your request")

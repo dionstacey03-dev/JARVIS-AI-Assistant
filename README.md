@@ -56,6 +56,10 @@ ollama pull llava
 
 Make sure the Ollama application/service is running before asking open-ended AI questions.
 
+## Input command history
+
+Use the Up and Down arrow keys in the command input to recall commands submitted during the current desktop session. History is in-memory only, capped at 50 entries, and never written to disk. If you start recalling while typing a draft, Down restores that draft.
+
 ## Run JARVIS
 
 Start the desktop command center:
