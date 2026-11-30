@@ -1,0 +1,3 @@
+# Optional offline speech recognition
+# Install this file only when you want local Vosk transcription.
+vosk>=0.3.45
