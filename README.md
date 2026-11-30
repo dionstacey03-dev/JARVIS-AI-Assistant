@@ -13,6 +13,7 @@ JARVIS is a local-first Windows desktop assistant built with Python. It combines
 - User-defined command aliases for supported built-in actions
 - Local JSON memory for explicit remember/recall commands
 - Optional local AI responses through Ollama
+- Read-only report of the processes currently using the most CPU
 - Screen capture and image analysis with an Ollama vision model
 - Neural text-to-speech through Edge TTS
 
@@ -246,3 +247,11 @@ Ask JARVIS "startup apps" to list named entries from the current-user and
 machine-wide Windows Run registry keys. The report is read-only and displays entry
 names only; it does not reveal registry command strings, launch anything, or modify
 startup settings. It is available on Windows only.
+
+
+## Top CPU processes
+
+Ask **"Top CPU processes"** to see the three processes using the most CPU during
+a brief local sampling window. JARVIS reads process names and CPU usage only;
+it does not terminate, pause, or change processes. Some protected processes may
+be omitted if Windows denies access.

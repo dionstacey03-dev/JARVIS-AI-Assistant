@@ -11,6 +11,8 @@ import webbrowser
 
 import psutil
 
+from process_cpu import get_top_cpu_processes
+
 from aliases import resolve_alias
 
 from screen import capture_screen
@@ -343,6 +345,19 @@ def execute(command: str, _resolve_alias: bool = True) -> str | None:
     }:
 
         return _uptime_status()
+
+
+    # --------------------------------------------------
+    # Top CPU Processes (read-only)
+    # --------------------------------------------------
+
+    if normalized in {
+        "top cpu processes",
+        "cpu processes",
+        "which apps use the most cpu",
+        "process cpu status",
+    }:
+        return get_top_cpu_processes()
 
 
     # --------------------------------------------------
