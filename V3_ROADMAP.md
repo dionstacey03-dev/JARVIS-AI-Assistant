@@ -1,0 +1,94 @@
+# JARVIS V3 — Advanced Personal AI Operating System
+
+This document is the implementation roadmap for the V3 evolution. V3 is being delivered in small, testable phases while preserving the existing Windows desktop application and the current web/API/companion separation.
+
+## V3 principles
+
+- Keep the desktop assistant working while new modules are introduced.
+- Use provider and capability interfaces instead of coupling features to one model.
+- Default to local processing when possible; make cloud processing explicit and configurable.
+- Treat memories, retrieved documents, screen content, and model output as untrusted data.
+- Require confirmation for consequential actions: sending messages, deleting data, purchases, account changes, or executing desktop automation.
+- Never expose arbitrary shell execution or unrestricted file access to the model.
+- Do not claim an integration is connected until authentication and a real end-to-end test pass.
+
+## Phases
+
+### V3.0 Foundation — provider routing and architecture
+- Add a provider router supporting local Ollama, OpenAI-compatible cloud endpoints, and cloud-to-local fallback.
+- Keep provider credentials in environment variables; validate provider URLs.
+- Add deterministic unit tests for routing and provider response handling.
+- Document the supported configuration.
+
+### V3.1 Voice reliability
+
+Implemented in this PR:
+- Run desktop microphone capture and recognition in a worker thread so the Tkinter event loop stays responsive.
+- Add a single-worker speech queue for desktop replies and guard pygame playback/cleanup against overlapping callers.
+- Support microphone selection with `JARVIS_MIC_DEVICE_INDEX`, bounded capture timeouts, and a Cancel control that discards the active phrase when capture returns.
+- Add an Audio diagnostics screen that lists microphones and reports the configured device, recognition service, TTS service, and voice.
+- Add mocked unit tests for microphone configuration, bounded capture, cancellation checks, queue ordering, and queue error recovery.
+
+Offline recognition implemented in this PR:
+- Add opt-in Vosk transcription with lazy optional dependency loading and local model caching.
+- Select it with `JARVIS_STT_PROVIDER=vosk` and configure `JARVIS_VOSK_MODEL_PATH` to an extracted model directory.
+- Keep Google recognition as the default; Vosk mode does not silently fall back to online transcription.
+- Add an optional dependency file, diagnostics reporting, setup/privacy documentation, and mocked offline-recognition tests.
+
+Still outstanding:
+- Run manual microphone and speaker validation on the target Windows PC; automated tests cannot verify physical audio devices.
+- Edge TTS remains online even when Vosk transcription is local.
+
+### V3.2 Memory and retrieval
+- Introduce a SQLite-backed store with schema migrations and export/import.
+- Separate user facts, preferences, tasks, and conversation summaries.
+- Add searchable retrieval, memory provenance, edit/delete controls, and retention limits.
+- Keep JSON memory import compatible.
+
+### V3.3 Agent orchestration
+- Standardize tool contracts and typed action plans.
+- Separate planning, user approval, and execution.
+- Add execution logs, retries, cancellation, and timeouts.
+- Restrict tools by allowlist and least privilege.
+
+### V3.4 Desktop intelligence
+- Add explicit permission controls for screenshots, OCR, and application context.
+- Keep screen analysis local by default and show when a capture is being processed.
+- Add confirmation before any UI action that can change or submit data.
+
+### V3.5 Integrations
+- Implement Gmail and Google Calendar using OAuth consent and least-privilege scopes.
+- Add token storage and revocation controls.
+- Preserve approval gates for sending or modifying external data.
+
+### V3.6 Companion and mobile access
+- Add authenticated pairing, expiring sessions, and revocation.
+- Keep the local companion bound to loopback unless a separately secured remote mode is designed.
+- Add responsive mobile access and notifications only after authentication and transport security are verified.
+
+### V3.7 Release hardening
+- Add cross-platform unit tests where supported, Windows hardware test checklist, dependency scanning, and secret scanning.
+- Add structured logs with sensitive-data redaction.
+- Publish a release checklist and document known limitations.
+
+## V3.0 configuration
+
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `JARVIS_PROVIDER` | `auto`, `local`, or `cloud` | `auto` |
+| `JARVIS_MODEL` | Local Ollama model | `llama3` |
+| `OPENAI_API_KEY` | Cloud API key | unset |
+| `OPENAI_BASE_URL` | OpenAI-compatible API base | `https://api.openai.com/v1` |
+| `JARVIS_CLOUD_MODEL` | Cloud model name | `gpt-4o-mini` |
+
+In `auto` mode, JARVIS tries cloud only when an API key is configured, then falls back to local Ollama. `local` mode never sends prompts to the cloud. `cloud` mode fails clearly if cloud credentials are missing.
+
+## Validation
+
+Run the full project checks:
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+The cloud provider tests use mocked HTTP responses and do not require a real API key or network access. Hardware-dependent voice, microphone, speaker, screen capture, and Ollama checks must be run on the target PC.

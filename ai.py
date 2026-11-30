@@ -1,9 +1,11 @@
-"""Ollama integration for JARVIS with bounded local conversation context."""
+"""AI conversation integration with bounded context and provider routing."""
 from __future__ import annotations
+
 import os
-from ollama import chat
-from memory import get_all_memories
+
 from conversation import add_turn, load_history
+from memory import get_all_memories
+from providers import AIProviderRouter, ProviderError
 
 MODEL = os.getenv("JARVIS_MODEL", "llama3")
 SYSTEM_PROMPT = """You are JARVIS, a capable desktop AI assistant.
@@ -15,22 +17,35 @@ Current saved memories:
 {memories}
 """
 
+
 def ask_ai(question: str) -> str:
-    """Return a local Ollama answer and persist the bounded user/assistant conversation."""
+    """Return an answer using the configured provider and persist the conversation."""
     try:
         memories = get_all_memories()
-        memory_text = "\n".join(f"- {key}: {value}" for key, value in memories.items()) if memories else "No saved memories."
-        messages = [{"role": "system", "content": SYSTEM_PROMPT.format(memories=memory_text)}]
+        memory_text = (
+            "\n".join(f"- {key}: {value}" for key, value in memories.items())
+            if memories
+            else "No saved memories."
+        )
+        messages = [
+            {"role": "system", "content": SYSTEM_PROMPT.format(memories=memory_text)}
+        ]
         messages.extend(load_history()[-20:])
         messages.append({"role": "user", "content": question})
-        response = chat(model=MODEL, messages=messages)
-        answer = response["message"]["content"].strip()
+
+        answer = AIProviderRouter().chat(messages)
         if not answer:
             return "I was unable to generate a response."
+
         add_turn("user", question)
         add_turn("assistant", answer)
         return answer
+    except ProviderError as error:
+        print(f"AI provider error: {error}")
+        return (
+            "I cannot reach a configured AI provider right now. "
+            "Check your JARVIS_PROVIDER setting, cloud credentials, or local Ollama service."
+        )
     except Exception as error:
         print(f"AI error: {error}")
-        return ("I cannot reach the local AI service right now. "
-                f"Please ensure Ollama is running and that the {MODEL} model is installed.")
+        return "I ran into a problem while generating a response. Please try again."

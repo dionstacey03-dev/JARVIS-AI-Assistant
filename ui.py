@@ -5,11 +5,11 @@ from __future__ import annotations
 import datetime as dt
 import threading
 import tkinter as tk
-from tkinter import scrolledtext
+from tkinter import messagebox, scrolledtext
 
 from jarvis import process_command
 from listen import listen
-from voice import speak
+from voice import enqueue_speech, shutdown_speech
 from clipboard_utils import copy_text_to_clipboard
 from settings import get_setting, set_setting
 from font_scale import adjust_scale, scaled_size
@@ -46,6 +46,7 @@ class JarvisApp(tk.Tk):
         self.command_history = CommandHistory()
         self._busy = False
         self._closing = False
+        self._listen_cancel = threading.Event()
         self.latest_response = ""
         self._build_ui()
         self.bind("<Control-plus>", lambda _: self._change_font_scale(0.1))
@@ -114,6 +115,9 @@ class JarvisApp(tk.Tk):
         self.send_button.pack(side="left", padx=(0, 8))
         self.mic_button = self._button(composer, "Listen", self.start_listening, accent=True)
         self.mic_button.pack(side="left")
+        self.cancel_listening_button = self._button(composer, "Cancel", self.cancel_listening)
+        self.cancel_listening_button.pack(side="left", padx=(8, 0))
+        self.cancel_listening_button.configure(state="disabled")
 
     def _change_font_scale(self, delta: float) -> None:
         self.font_scale = adjust_scale(self.font_scale, delta)
@@ -153,6 +157,7 @@ class JarvisApp(tk.Tk):
                        font=("Segoe UI", 10), bd=0, highlightthickness=0, cursor="hand2",
                        command=self._save_voice_preference).pack(anchor="w", padx=16)
         tk.Label(sidebar, text="Enter to send  •  Esc to clear", font=("Segoe UI", 8), bg=self.SURFACE, fg=self.MUTED).pack(anchor="w", padx=20, pady=(8, 0))
+        self._button(sidebar, "Audio diagnostics", self.run_audio_diagnostics, small=True).pack(fill="x", padx=20, pady=(12, 0))
         self._build_dashboard(sidebar)
 
     def _save_voice_preference(self) -> None:
@@ -288,7 +293,7 @@ class JarvisApp(tk.Tk):
         self._add_message("JARVIS", response, "assistant")
         self._set_state("ONLINE", "Ready for your next request")
         if self.voice_enabled.get() and response:
-            threading.Thread(target=speak, args=(response,), daemon=True).start()
+            enqueue_speech(response)
         if should_exit:
             self._set_state("SHUTTING DOWN", "Closing command center")
             self.after(900, self._close)
@@ -296,12 +301,50 @@ class JarvisApp(tk.Tk):
     def start_listening(self) -> None:
         if self._busy or self._closing:
             return
+        self._listen_cancel.clear()
         self._set_state("LISTENING", "Speak when you are ready")
         threading.Thread(target=self._listen_once, daemon=True).start()
 
+    def run_audio_diagnostics(self) -> None:
+        if self._closing:
+            return
+        self.status_detail.set("Checking audio devices…")
+        threading.Thread(target=self._audio_diagnostics_worker, daemon=True).start()
+
+    def _audio_diagnostics_worker(self) -> None:
+        try:
+            from listen import audio_diagnostics
+            report = audio_diagnostics()
+            devices = report["microphones"]
+            device_lines = "\n".join(f"  {index}: {name}" for index, name in enumerate(devices)) if devices else "  No microphone devices were reported."
+            selected = report["selected_index"]
+            if selected is not None and report["selected_name"]:
+                selected_line = f"Configured microphone: {selected} ({report['selected_name']})"
+            elif selected is not None:
+                selected_line = f"Configured microphone index {selected} is unavailable."
+            else:
+                selected_line = "Configured microphone: system default"
+            stt_note = f"Vosk model: {'configured and found' if report['vosk_model_ready'] else 'not found/configured'}" if report["stt_provider"] == "vosk" else "Google speech recognition requires internet access."
+            details = (f"Microphones:\n{device_lines}\n\n{selected_line}\n\nSpeech recognition: {report['recognition']}\n{stt_note}\nText-to-speech: {report['tts']}\nTTS voice: {report['configured_voice']}\n\nEdge TTS requires internet access. Vosk recognition is local when configured.")
+        except Exception as error:
+            details = f"Audio diagnostics could not complete: {error}"
+        if not self._closing:
+            self.after(0, self._show_audio_diagnostics, details)
+
+    def _show_audio_diagnostics(self, details: str) -> None:
+        if self._closing:
+            return
+        self.status_detail.set("Audio diagnostics complete")
+        messagebox.showinfo("JARVIS Audio Diagnostics", details, parent=self)
+
+    def cancel_listening(self) -> None:
+        if self.status.get() == "LISTENING":
+            self._listen_cancel.set()
+            self.status_detail.set("Cancelling after the current bounded capture…")
+
     def _listen_once(self) -> None:
         try:
-            heard = listen()
+            heard = listen(cancel_event=self._listen_cancel)
         except Exception:
             heard = None
         if not self._closing:
@@ -309,6 +352,9 @@ class JarvisApp(tk.Tk):
 
     def _received_speech(self, heard: str | None) -> None:
         if self._closing:
+            return
+        if self._listen_cancel.is_set():
+            self._set_state("ONLINE", "Voice capture cancelled")
             return
         if heard:
             self._set_state("ONLINE", "Voice command received")
@@ -327,6 +373,7 @@ class JarvisApp(tk.Tk):
         self.mic_button.configure(state=enabled)
         self.send_button.configure(state=enabled)
         self.clear_button.configure(state=enabled)
+        self.cancel_listening_button.configure(state="normal" if state == "LISTENING" else "disabled")
 
     def _update_clock(self) -> None:
         if self._closing:
@@ -338,6 +385,8 @@ class JarvisApp(tk.Tk):
         if self._closing:
             return
         self._closing = True
+        self._listen_cancel.set()
+        shutdown_speech(wait=False)
         self.destroy()
 
 

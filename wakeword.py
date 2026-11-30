@@ -2,6 +2,8 @@
 
 import speech_recognition as sr
 
+from listen import configured_device_index, configured_stt_provider, recognize_vosk
+
 
 WAKE_PHRASES = (
     "hey jarvis",
@@ -16,12 +18,19 @@ recognizer.dynamic_energy_threshold = True
 recognizer.pause_threshold = 0.8
 
 
+def recognize_audio(audio: sr.AudioData) -> str:
+    """Transcribe wake-word audio with the configured provider."""
+    if configured_stt_provider() == "vosk":
+        return recognize_vosk(audio).casefold()
+    return recognizer.recognize_google(audio).casefold()
+
+
 def wait_for_wake_word() -> None:
     """Wait until a supported wake phrase is recognized."""
 
     print("👂 Waiting for wake word...")
 
-    with sr.Microphone() as source:
+    with sr.Microphone(device_index=configured_device_index()) as source:
 
         # Calibrate microphone once
         recognizer.adjust_for_ambient_noise(
@@ -39,7 +48,7 @@ def wait_for_wake_word() -> None:
 
                 print("🧠 Checking...")
 
-                heard = recognizer.recognize_google(audio).casefold()
+                heard = recognize_audio(audio)
 
                 print(f"Heard: {heard}")
 
