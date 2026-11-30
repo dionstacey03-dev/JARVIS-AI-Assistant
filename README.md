@@ -9,6 +9,7 @@ JARVIS is a local-first Windows desktop assistant built with Python. It combines
 - Common Windows application and website launching
 - Read-only local network status (active adapters and local IP addresses)
 - Google and YouTube search shortcuts
+- User-defined command aliases for supported built-in actions
 - Local JSON memory for explicit remember/recall commands
 - Optional local AI responses through Ollama
 - Screen capture and image analysis with an Ollama vision model
@@ -93,6 +94,8 @@ to see a concise list of built-in capabilities.
 - "Open YouTube", "Open Calculator", "Open File Explorer"
 - "Search Google for Python tutorials"
 - "Search YouTube for Python programming"
+- "Create alias coding time for what time is it"
+- "List aliases", "Remove alias coding time"
 - "What time is it?", "What is the date?", "System uptime"
 - "My name is [name]", "What is my name?"
 - "Remember that [information]", "What do you remember?"
@@ -211,3 +214,20 @@ default setting (voice responses enabled).
 
 This file contains app preferences, not conversation history or personal
 memories, and is excluded from Git with the local `data/` directory.
+
+
+## Custom command aliases
+
+Create a shortcut for a supported built-in command:
+
+```text
+Create alias coding time for what time is it
+Create alias open my editor for open notepad
+List aliases
+Remove alias coding time
+```
+
+Aliases are stored locally in `data/command_aliases.json`, which is ignored by Git.
+Targets are restricted to existing built-in app/site launch, time/date, system/battery,
+screen-analysis, and web-search commands. Arbitrary shell commands and unknown targets
+are not accepted. Up to 50 aliases are supported.

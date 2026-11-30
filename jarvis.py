@@ -6,6 +6,7 @@ import argparse
 import time
 
 from commands import execute
+from aliases import create_alias, load_aliases, remove_alias
 from listen import listen
 from memory import forget, get_all_memories, recall, remember, save_memory
 from conversation import clear_history, load_history
@@ -157,6 +158,25 @@ def process_command(command: str) -> tuple[str, bool]:
         memory_response = handle_memory_command(text)
         if memory_response is not None:
             return memory_response, False
+
+        if normalized.startswith("create alias ") and " for " in normalized:
+            definition = text[len("create alias "):]
+            alias_name, target = definition.split(" for ", 1)
+            _, message = create_alias(alias_name, target)
+            return message, False
+
+        if normalized.startswith("remove alias "):
+            alias_name = text[len("remove alias "):].strip()
+            if remove_alias(alias_name):
+                return f"Removed alias '{alias_name}'.", False
+            return f"I couldn't find the alias '{alias_name}'.", False
+
+        if normalized in {"list aliases", "show aliases"}:
+            aliases = load_aliases()
+            if not aliases:
+                return "You haven't created any command aliases yet.", False
+            lines = [f"{name} -> {target}" for name, target in sorted(aliases.items())]
+            return "Your command aliases are: " + "; ".join(lines), False
 
         command_response = execute(text)
         if command_response is not None:
