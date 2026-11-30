@@ -7,6 +7,7 @@ JARVIS is a local-first Windows desktop assistant built with Python. It combines
 - Desktop command center with typed requests, activity history, quick actions, and a live clock
 - Optional hands-free wake-word mode ("Hey Jarvis", "Okay Jarvis")
 - Common Windows application and website launching
+- Read-only local network status (active adapters and local IP addresses)
 - Google and YouTube search shortcuts
 - Local JSON memory for explicit remember/recall commands
 - Optional local AI responses through Ollama
