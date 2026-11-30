@@ -1,6 +1,7 @@
 """Bounded, local-only conversation history for JARVIS."""
 from __future__ import annotations
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -43,3 +44,24 @@ def add_turn(role: str, content: str) -> None:
 def clear_history() -> None:
     HISTORY_FILE.parent.mkdir(parents=True, exist_ok=True)
     HISTORY_FILE.write_text("[]\n", encoding="utf-8")
+
+
+EXPORT_DIR = Path(__file__).parent / "data" / "exports"
+
+
+def export_history() -> Path:
+    """Write a private, timestamped JSON backup without modifying history."""
+    EXPORT_DIR.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    destination = EXPORT_DIR / f"conversation-{timestamp}.json"
+    temporary = destination.with_suffix(".tmp")
+    try:
+        temporary.write_text(
+            json.dumps(load_history(), ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        os.replace(temporary, destination)
+    finally:
+        if temporary.exists():
+            temporary.unlink()
+    return destination

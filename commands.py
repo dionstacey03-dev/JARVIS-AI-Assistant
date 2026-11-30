@@ -198,6 +198,15 @@ def execute(command: str, _resolve_alias: bool = True) -> str | None:
 
     normalized = command.casefold().strip()
 
+    if normalized in {"export conversation", "export conversation history", "backup conversation history"}:
+        from conversation import export_history
+
+        try:
+            export_path = export_history()
+            return f"Conversation history exported locally to {export_path}."
+        except OSError:
+            return "I could not export conversation history. Check that the JARVIS data folder is writable."
+
     alias_target = resolve_alias(normalized) if _resolve_alias else None
     if alias_target:
         return execute(alias_target, _resolve_alias=False)
