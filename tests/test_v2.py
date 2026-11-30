@@ -1,5 +1,6 @@
 """Tests for JARVIS V2 local history, approval gates and integration safety."""
 import os
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -28,6 +29,16 @@ class ConversationTests(unittest.TestCase):
     def test_invalid_role_rejected(self):
         with self.assertRaises(ValueError):
             conversation.add_turn("system", "unsafe")
+
+    def test_export_history_writes_json_snapshot_without_clearing(self):
+        conversation.add_turn("user", "private question")
+        conversation.add_turn("assistant", "private answer")
+        export_dir = Path(self.temp.name) / "exports"
+        with patch.object(conversation, "EXPORT_DIR", export_dir):
+            exported = conversation.export_history()
+        self.assertTrue(exported.exists())
+        self.assertEqual(json.loads(exported.read_text(encoding="utf-8")), conversation.load_history())
+        self.assertEqual(len(conversation.load_history()), 2)
 
     def test_clear_history(self):
         conversation.add_turn("user", "hello")

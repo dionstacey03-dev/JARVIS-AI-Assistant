@@ -231,3 +231,8 @@ Aliases are stored locally in `data/command_aliases.json`, which is ignored by G
 Targets are restricted to existing built-in app/site launch, time/date, system/battery,
 screen-analysis, and web-search commands. Arbitrary shell commands and unknown targets
 are not accepted. Up to 50 aliases are supported.
+
+
+## Export conversation history
+
+Type or say `export conversation history` to create a timestamped JSON backup of your saved local conversation turns. The export is written under `data/exports/` and stays on this computer; it is not uploaded. Treat the backup as private because it may contain personal conversation content.
