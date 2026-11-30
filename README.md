@@ -93,7 +93,7 @@ to see a concise list of built-in capabilities.
 - "Open YouTube", "Open Calculator", "Open File Explorer"
 - "Search Google for Python tutorials"
 - "Search YouTube for Python programming"
-- "What time is it?", "What is the date?"
+- "What time is it?", "What is the date?", "System uptime"
 - "My name is [name]", "What is my name?"
 - "Remember that [information]", "What do you remember?"
 - "What is on my screen?"
