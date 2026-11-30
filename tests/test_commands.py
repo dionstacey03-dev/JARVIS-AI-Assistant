@@ -31,6 +31,22 @@ class CommandTests(unittest.TestCase):
     def test_unknown_command_is_not_claimed_as_executed(self):
         self.assertIsNone(commands.execute("do something impossible"))
 
+    def test_uptime_command_formats_days_hours_and_minutes(self):
+        with patch.object(commands.psutil, "boot_time", return_value=1000), \\
+             patch.object(commands.time, "time", return_value=1000 + 2 * 86400 + 3 * 3600 + 5 * 60):
+            self.assertEqual(
+                commands.execute("system uptime"),
+                "Your computer has been running for 2 days, 3 hours, 5 minutes.",
+            )
+
+    def test_uptime_handles_short_sessions_and_singular_units(self):
+        with patch.object(commands.psutil, "boot_time", return_value=0), \\
+             patch.object(commands.time, "time", return_value=3660):
+            self.assertEqual(
+                commands.execute("uptime"),
+                "Your computer has been running for 1 hour, 1 minute.",
+            )
+
     def test_screen_analysis_failure_is_handled(self):
         with patch.object(commands, "capture_screen", side_effect=OSError("no display")):
             self.assertEqual(
