@@ -101,7 +101,7 @@ to see a concise list of built-in capabilities.
 - "What time is it?", "What is the date?", "System uptime"
 - "My name is [name]", "What is my name?"
 - "Remember that [information]", "What do you remember?"
-- "What is on my screen?"
+- "What is on my screen?", "Disk space", "Storage status"
 - "Startup apps", "Which apps start with Windows?"
 - "Goodbye"
 
