@@ -16,6 +16,7 @@ import webbrowser
 import psutil
 
 from process_cpu import get_top_cpu_processes
+from audio_devices import get_audio_device_status
 
 from aliases import resolve_alias
 
@@ -485,6 +486,11 @@ def execute(command: str, _resolve_alias: bool = True) -> str | None:
 # --------------------------------------------------
     # System Health
     # --------------------------------------------------
+
+    # Audio device inventory, read-only
+    if normalized in {"audio devices", "audio device status", "microphone status", "speaker status", "check audio devices"}:
+        return get_audio_device_status()
+
 
     if normalized in {"system health", "system status", "computer health", "computer status"}:
         return _system_health()
