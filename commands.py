@@ -16,6 +16,7 @@ import webbrowser
 import psutil
 
 from process_cpu import get_top_cpu_processes
+from ollama_storage import get_ollama_model_storage
 from audio_devices import get_audio_device_status
 
 from aliases import resolve_alias
@@ -490,6 +491,11 @@ def execute(command: str, _resolve_alias: bool = True) -> str | None:
     # Audio device inventory, read-only
     if normalized in {"audio devices", "audio device status", "microphone status", "speaker status", "check audio devices"}:
         return get_audio_device_status()
+
+
+    # Local Ollama model storage report
+    if normalized in {"ollama model storage", "ollama storage", "local model storage", "how much space do my ollama models use"}:
+        return get_ollama_model_storage()
 
 
     if normalized in {"system health", "system status", "computer health", "computer status"}:
