@@ -28,6 +28,14 @@ class CommandTests(unittest.TestCase):
     def test_empty_search_query_is_explained(self):
         self.assertIn("what you would like", commands.execute("search google for"))
 
+    def test_help_command_lists_supported_capabilities(self):
+        response = commands.execute("  WHAT CAN YOU DO  ")
+        self.assertIn("search Google or YouTube", response)
+        self.assertIn("analyze what is on your screen", response)
+
+    def test_help_aliases_are_case_insensitive(self):
+        self.assertEqual(commands.execute("commands"), commands.execute("help"))
+
     def test_unknown_command_is_not_claimed_as_executed(self):
         self.assertIsNone(commands.execute("do something impossible"))
 
