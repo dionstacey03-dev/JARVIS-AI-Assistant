@@ -17,6 +17,7 @@ from process_cpu import get_top_cpu_processes
 from aliases import resolve_alias
 
 from screen import capture_screen
+from system_monitor import get_system_snapshot
 from network_status import get_network_status
 from startup_inventory import get_startup_apps
 from vision import analyze_image
@@ -156,6 +157,25 @@ def _uptime_status() -> str:
         parts.append(f"{minutes} minute" + ("s" if minutes != 1 else ""))
 
     return "Your computer has been running for " + ", ".join(parts) + "."
+
+
+# --------------------------------------------------
+# System Health
+# --------------------------------------------------
+
+def _system_health() -> str:
+    """Summarize local CPU, memory, and battery readings."""
+    snapshot = get_system_snapshot()
+    response = (
+        f"System health: CPU usage {snapshot['cpu_percent']} percent; "
+        f"memory {snapshot['memory_percent']} percent "
+        f"({snapshot['memory_used_gb']} GB used)."
+    )
+    battery_percent = snapshot.get("battery_percent")
+    if battery_percent is not None:
+        state = "charging" if snapshot.get("battery_plugged") else "not charging"
+        response += f" Battery {battery_percent} percent, {state}."
+    return response
 
 
 # --------------------------------------------------
@@ -386,6 +406,14 @@ def execute(command: str, _resolve_alias: bool = True) -> str | None:
         "process cpu status",
     }:
         return get_top_cpu_processes()
+
+
+    # --------------------------------------------------
+    # System Health
+    # --------------------------------------------------
+
+    if normalized in {"system health", "system status", "computer health", "computer status"}:
+        return _system_health()
 
 
     # --------------------------------------------------
