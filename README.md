@@ -187,3 +187,16 @@ Deleting all memories requires a second, exact confirmation: "Confirm delete all
 The confirmation is valid for the next request only; any other command cancels the pending
 deletion. "Cancel" also cancels it. Memory deletion affects only `data/memory.json`,
 not the separate conversation history in `data/conversation.json`.
+
+
+## Conversation history controls
+
+JARVIS can inspect and clear its bounded local conversation history:
+
+- "Show recent conversation" displays up to the last 10 saved turns.
+- "Clear conversation history" starts a deletion request.
+- Confirm with "confirm clear conversation history" to clear `data/conversation.json`.
+- Say "cancel" or send another command to cancel the pending deletion.
+
+Clearing conversation history does not delete saved personal memories in
+`data/memory.json`. The confirmation applies to the next request only.
