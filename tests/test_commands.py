@@ -1,6 +1,7 @@
 """Unit tests for JARVIS desktop commands without opening apps or websites."""
 
 import unittest
+from io import BytesIO
 from unittest.mock import patch
 
 import commands
@@ -69,6 +70,19 @@ class CommandTests(unittest.TestCase):
     def test_top_processes_handles_no_readable_processes(self):
         with patch.object(commands.psutil, "process_iter", return_value=[]):
             self.assertEqual(commands.execute("process status"), "I could not read process information on this computer.")
+
+    def test_ollama_status_reports_models_and_configured_model(self):
+        payload = b'{"models":[{"name":"llama3:latest"},{"name":"qwen2.5:7b"}]}'
+        with patch.object(commands.urllib.request, "urlopen", return_value=BytesIO(payload)):
+            with patch.dict("os.environ", {"JARVIS_MODEL": "llama3"}):
+                result = commands.execute("ollama status")
+        self.assertIn("Ollama is running", result)
+        self.assertIn("llama3:latest", result)
+        self.assertIn("Configured model 'llama3' is installed", result)
+
+    def test_ollama_status_handles_service_unavailable(self):
+        with patch.object(commands.urllib.request, "urlopen", side_effect=OSError("offline")):
+            self.assertIn("Ollama is not responding", commands.execute("local ai status"))
 
     def test_unknown_command_is_not_claimed_as_executed(self):
         self.assertIsNone(commands.execute("do something impossible"))

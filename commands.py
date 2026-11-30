@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
+import os
 import platform
 import shutil
 import subprocess
 import time
 import urllib.parse
+import urllib.request
 import webbrowser
 
 import psutil
@@ -177,6 +180,35 @@ def _top_processes(limit: int = 3) -> str:
     processes.sort(key=lambda item: item[0], reverse=True)
     lines = [f"{name} (PID {pid}): {memory_mb:.0f} MB" for memory_mb, name, pid in processes[:limit]]
     return "Top memory-using processes: " + "; ".join(lines) + "."
+
+
+def _ollama_status() -> str:
+    """Check local Ollama service and report installed models."""
+    request = urllib.request.Request(
+        "http://127.0.0.1:11434/api/tags",
+        headers={"Accept": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=2) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+        if not isinstance(payload, dict):
+            return "Ollama returned an unexpected status response."
+    except (OSError, ValueError, TimeoutError):
+        return "Ollama is not responding on this computer. Start Ollama and try again."
+    models = payload.get("models", [])
+    model_names = [
+        str(item.get("name", "")).strip()
+        for item in models if isinstance(item, dict) and item.get("name")
+    ]
+    configured = os.getenv("JARVIS_MODEL", "llama3").strip()
+    installed = any(name == configured or name.startswith(configured + ":") for name in model_names)
+    if not model_names:
+        return "Ollama is running, but no local models are installed."
+    shown = ", ".join(model_names[:5])
+    if len(model_names) > 5:
+        shown += f", and {len(model_names) - 5} more"
+    status = f"Configured model '{configured}' is installed." if installed else f"Configured model '{configured}' was not found in the local model list."
+    return f"Ollama is running. Installed models: {shown}. {status}"
 
 
 # --------------------------------------------------
@@ -440,6 +472,14 @@ def execute(command: str, _resolve_alias: bool = True) -> str | None:
         "which apps use the most memory",
     }:
         return _top_processes()
+
+
+    # --------------------------------------------------
+    # Ollama Status
+    # --------------------------------------------------
+
+    if normalized in {"ollama status", "local ai status", "ai service status", "check ollama"}:
+        return _ollama_status()
 
 
 # --------------------------------------------------
