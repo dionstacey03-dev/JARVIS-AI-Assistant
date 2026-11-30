@@ -99,6 +99,10 @@ to see a concise list of built-in capabilities.
 
 Use the **Copy latest** control in the activity header to copy only the most recent JARVIS response to the system clipboard.
 
+## Accessibility
+
+Adjust transcript and command-input text size using **A−** and **A+**. Keyboard shortcuts: Ctrl+- to decrease, Ctrl++ or Ctrl+= to increase, and Ctrl+0 to reset. Text scaling is session-only and does not change Windows display scaling.
+
 ## Example commands
 
 - "Open YouTube", "Open Calculator", "Open File Explorer"

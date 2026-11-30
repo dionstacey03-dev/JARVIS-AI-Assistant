@@ -12,6 +12,7 @@ from listen import listen
 from voice import speak
 from clipboard_utils import copy_text_to_clipboard
 from settings import get_setting, set_setting
+from font_scale import adjust_scale, scaled_size
 
 
 class JarvisApp(tk.Tk):
@@ -35,6 +36,7 @@ class JarvisApp(tk.Tk):
         self.minsize(880, 590)
         self.configure(bg=self.BG)
         self.option_add("*tearOff", False)
+        self.font_scale = 1.0
 
         self.voice_enabled = tk.BooleanVar(value=bool(get_setting('voice_responses', True)))
         self.status = tk.StringVar(value="ONLINE")
@@ -44,6 +46,10 @@ class JarvisApp(tk.Tk):
         self._closing = False
         self.latest_response = ""
         self._build_ui()
+        self.bind("<Control-plus>", lambda _: self._change_font_scale(0.1))
+        self.bind("<Control-equal>", lambda _: self._change_font_scale(0.1))
+        self.bind("<Control-minus>", lambda _: self._change_font_scale(-0.1))
+        self.bind("<Control-0>", lambda _: self._reset_font_scale())
         self._add_message("JARVIS", "Systems initialized. What can I help you with?", "assistant")
         self._update_clock()
         self.protocol("WM_DELETE_WINDOW", self._close)
@@ -96,10 +102,30 @@ class JarvisApp(tk.Tk):
         self.input.bind("<Return>", lambda _: self.submit())
         self.input.bind("<Escape>", lambda _: self.input.delete(0, "end"))
         self.input.focus_set()
+        self.font_down_button = self._button(composer, "A−", lambda: self._change_font_scale(-0.1), small=True)
+        self.font_down_button.pack(side="left", padx=(0, 5))
+        self.font_up_button = self._button(composer, "A+", lambda: self._change_font_scale(0.1), small=True)
+        self.font_up_button.pack(side="left", padx=(0, 8))
         self.send_button = self._button(composer, "Send", self.submit)
         self.send_button.pack(side="left", padx=(0, 8))
         self.mic_button = self._button(composer, "Listen", self.start_listening, accent=True)
         self.mic_button.pack(side="left")
+
+    def _change_font_scale(self, delta: float) -> None:
+        self.font_scale = adjust_scale(self.font_scale, delta)
+        self._apply_font_scale()
+
+    def _reset_font_scale(self) -> None:
+        self.font_scale = 1.0
+        self._apply_font_scale()
+
+    def _apply_font_scale(self) -> None:
+        self.input.configure(font=("Segoe UI", scaled_size(12, self.font_scale)))
+        self.transcript.configure(font=("Segoe UI", scaled_size(11, self.font_scale)))
+        self.transcript.tag_configure("user", font=("Segoe UI", scaled_size(10, self.font_scale), "bold"))
+        self.transcript.tag_configure("assistant", font=("Segoe UI", scaled_size(10, self.font_scale), "bold"))
+        self.transcript.tag_configure("meta", font=("Cascadia Mono", scaled_size(9, self.font_scale)))
+        self.transcript.tag_configure("body", font=("Segoe UI", scaled_size(11, self.font_scale)))
 
     def _build_sidebar(self, sidebar: tk.Frame) -> None:
         status_area = tk.Frame(sidebar, bg=self.SURFACE)
