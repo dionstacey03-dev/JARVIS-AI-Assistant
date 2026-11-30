@@ -16,6 +16,7 @@ JARVIS is a local-first Windows desktop assistant built with Python. It combines
 - Read-only report of the processes currently using the most CPU
 - Read-only top memory-using process report
 - Local Ollama service and configured-model status check
+- Read-only microphone and output-device inventory
 - Screen capture and image analysis with an Ollama vision model
 - Neural text-to-speech through Edge TTS
 
@@ -104,7 +105,7 @@ to see a concise list of built-in capabilities.
 - "My name is [name]", "What is my name?"
 - "Remember that [information]", "What do you remember?"
 - "What is on my screen?", "Disk space", "Storage status", "Top processes"
-- "Startup apps", "Which apps start with Windows?", "Ollama status"
+- "Startup apps", "Which apps start with Windows?", "Ollama status", "Audio devices"
 - "Goodbye"
 
 ## Privacy and limitations
