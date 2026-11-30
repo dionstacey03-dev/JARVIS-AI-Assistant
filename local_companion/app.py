@@ -7,6 +7,7 @@ import hmac
 import os
 import ipaddress
 from typing import Literal
+from urllib.parse import urlsplit
 
 import httpx
 from dotenv import load_dotenv
@@ -17,7 +18,21 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 TOKEN = os.getenv("JARVIS_COMPANION_TOKEN", "")
-OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
+def validate_ollama_base_url(value: str) -> str:
+    """Accept only HTTP endpoints on the local loopback interface."""
+    parsed = urlsplit(value.strip().rstrip("/"))
+    hostname = (parsed.hostname or "").lower()
+    is_loopback = hostname == "localhost"
+    try:
+        is_loopback = is_loopback or ipaddress.ip_address(hostname).is_loopback
+    except ValueError:
+        pass
+    if parsed.scheme != "http" or not is_loopback or parsed.username or parsed.password or parsed.query or parsed.fragment:
+        raise ValueError("OLLAMA_BASE_URL must be an HTTP loopback URL (localhost or a loopback IP).")
+    return value.strip().rstrip("/")
+
+
+OLLAMA_BASE_URL = validate_ollama_base_url(os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434"))
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3:latest")
 ALLOWED_ORIGINS = [
     value.strip()
