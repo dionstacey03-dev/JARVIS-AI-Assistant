@@ -166,3 +166,18 @@ Run:
 python -m unittest discover -s tests -v
 ```
 
+
+
+## Memory privacy controls
+
+JARVIS now supports explicit local memory management commands:
+
+- "Show my memories" or "List my memories" to view saved items.
+- "Forget my name" to remove the saved name.
+- "Forget my last memory" to remove the last item saved with "Remember that ...".
+- "Forget all memories" to request deletion of the entire memory store.
+
+Deleting all memories requires a second, exact confirmation: "Confirm delete all memories".
+The confirmation is valid for the next request only; any other command cancels the pending
+deletion. "Cancel" also cancels it. Memory deletion affects only `data/memory.json`,
+not the separate conversation history in `data/conversation.json`.
