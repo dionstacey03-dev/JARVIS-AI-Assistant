@@ -49,7 +49,7 @@ def handle_conversation_command(command: str) -> str | None:
             f"{item['role'].title()}: {item['content'][:500]}"
             for item in recent
         ]
-        return "Recent local conversation history:\\n" + "\\n".join(lines)
+        return "Recent local conversation history:\n" + "\n".join(lines)
 
     if normalized in {
         "clear conversation history",
