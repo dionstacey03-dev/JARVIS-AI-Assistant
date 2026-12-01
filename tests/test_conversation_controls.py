@@ -19,7 +19,7 @@ class ConversationControlTests(unittest.TestCase):
             response = jarvis.handle_conversation_command("show recent conversation")
         self.assertIn("turn 2", response)
         self.assertIn("turn 11", response)
-        self.assertNotIn("turn 1\n", response)
+        self.assertIn("Recent local conversation history:\n", response)\n        self.assertIn("User: turn 2\nUser: turn 3", response)\n        self.assertNotIn("turn 1\n", response)
 
     def test_clear_history_requires_confirmation(self):
         with patch.object(jarvis, "clear_history") as clear:
