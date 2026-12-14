@@ -9,4 +9,4 @@ Pillow>=10.0.0
 
 # Neural text-to-speech and audio playback
 edge-tts>=6.1.0
-pygame>=2.5.0
+pygame>=2.6.1
