@@ -63,6 +63,34 @@ class ApprovalTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 integrations.send_whatsapp_message("+10000000000", "hello", user_approved=True)
 
+class WhatsAppPayloadTests(unittest.TestCase):
+    def test_whatsapp_number_is_normalized_before_send(self):
+        from unittest.mock import MagicMock
+        response = MagicMock()
+        response.read.return_value = b'{"messages":[{"id":"wamid.1"}]}'
+        response.__enter__.return_value = response
+        response.__exit__.return_value = False
+        with patch.dict(os.environ, {
+            "WHATSAPP_ACCESS_TOKEN": "test-token",
+            "WHATSAPP_PHONE_NUMBER_ID": "123456789",
+        }, clear=True):
+            with patch("urllib.request.urlopen", return_value=response) as urlopen:
+                result = integrations.send_whatsapp_message(
+                    "+94 77 123 4567", "Hello", user_approved=True
+                )
+        self.assertEqual(result["status"], "sent")
+        payload = json.loads(urlopen.call_args.args[0].data.decode("utf-8"))
+        self.assertEqual(payload["to"], "94771234567")
+
+    def test_whatsapp_rejects_invalid_phone_number(self):
+        with patch.dict(os.environ, {
+            "WHATSAPP_ACCESS_TOKEN": "test-token",
+            "WHATSAPP_PHONE_NUMBER_ID": "123456789",
+        }, clear=True):
+            with self.assertRaises(ValueError):
+                integrations.send_whatsapp_message("123", "Hello", user_approved=True)
+
+
 class GoogleIntegrationStatusTests(unittest.TestCase):
     def test_google_status_uses_saved_authorization_state(self):
         with patch.object(integrations, "google_integration_status", return_value={
