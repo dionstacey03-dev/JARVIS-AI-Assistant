@@ -356,3 +356,8 @@ The `orchestrator.py` module provides typed, allow-listed action plans and a loc
 ## Screen intelligence and OCR (V3.4)
 
 Screen capture is one-shot and requires an explicit second command. Say `analyze my screen`, review the prompt, then say `confirm screen analysis`; or say `read my screen` followed by `confirm screen OCR`. Any unrelated next command expires the approval, and `cancel` discards it. Captures are written to a unique temporary file and deleted after processing. Vision is restricted to a local Ollama endpoint; remote `OLLAMA_HOST` values are rejected. OCR runs locally with the optional `requirements-vision.txt` package plus the separately installed Tesseract engine. No persistent screen-capture permission is stored.
+
+
+### Explicit memory-assisted answers
+
+JARVIS does not automatically inject saved memories into ordinary AI requests. To use relevant saved facts/preferences for one answer, type or say `ask using memory: [your question]`. JARVIS retrieves matching records with their category and source, and forces local Ollama inference for that request; if local Ollama is unavailable, it does not fall back to a cloud provider. Ordinary questions continue to use the configured provider routing without saved-memory context.
