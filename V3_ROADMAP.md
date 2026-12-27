@@ -50,7 +50,7 @@ Implemented in the SQLite memory foundation:
 - Add explicit category commands: `remember preference: key = value`, `remember task: key = value`, `remember fact: key = value`, and `remember conversation_summary: key = value`.
 
 Still outstanding for V3.2:
-- Add stronger import validation and a dedicated backup recovery test matrix.
+- Add atomic backup export/import, full-file validation before writes, duplicate/future-version rejection, overwrite protection, and backup recovery tests.
 - Add explicit `ask using memory: ...` retrieval with category/source provenance; force local-only inference for any request that includes memory context.
 
 Also implemented after the initial SQLite foundation:

@@ -54,6 +54,64 @@ class SQLiteMemoryStoreTests(unittest.TestCase):
         self.assertEqual((record["key"], record["value"], record["source"]),
                          ("project", "JARVIS", "user_request"))
 
+    def test_import_is_atomic_when_any_record_is_invalid(self):
+        memory.remember("keep", "original")
+        backup = self.root / "invalid-record.json"
+        backup.write_text(json.dumps({
+            "schema_version": memory.SCHEMA_VERSION,
+            "memories": [
+                {"key": "new", "value": "valid", "category": "fact", "source": "backup"},
+                {"key": "", "value": "invalid", "category": "fact", "source": "backup"}
+            ]
+        }), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            memory.import_memory(backup)
+        self.assertEqual(memory.recall("keep"), "original")
+        self.assertIsNone(memory.recall("new"))
+
+    def test_import_rejects_future_schema_versions(self):
+        backup = self.root / "future.json"
+        backup.write_text(json.dumps({"schema_version": memory.SCHEMA_VERSION + 1, "memories": []}), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            memory.import_memory(backup)
+
+    def test_import_rejects_duplicate_keys(self):
+        backup = self.root / "duplicates.json"
+        backup.write_text(json.dumps({"schema_version": memory.SCHEMA_VERSION, "memories": [
+            {"key": "same", "value": 1}, {"key": "same", "value": 2}
+        ]}), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            memory.import_memory(backup)
+        self.assertIsNone(memory.recall("same"))
+
+    def test_import_preserves_existing_keys_unless_overwrite_requested(self):
+        memory.remember("name", "Original", category="fact")
+        backup = self.root / "overwrite.json"
+        backup.write_text(json.dumps({"schema_version": memory.SCHEMA_VERSION, "memories": [
+            {"key": "name", "value": "Backup", "category": "preference", "source": "backup"}
+        ]}), encoding="utf-8")
+        self.assertEqual(memory.import_memory(backup), 0)
+        self.assertEqual(memory.recall("name"), "Original")
+        self.assertEqual(memory.import_memory(backup, overwrite=True), 1)
+        record = memory.get_memory_records()[0]
+        self.assertEqual((record["value"], record["category"]), ("Backup", "preference"))
+
+    def test_invalid_json_does_not_modify_store(self):
+        memory.remember("keep", "value")
+        backup = self.root / "broken.json"
+        backup.write_text("{broken", encoding="utf-8")
+        with self.assertRaises(ValueError):
+            memory.import_memory(backup)
+        self.assertEqual(memory.recall("keep"), "value")
+
+    def test_export_writes_complete_versioned_backup(self):
+        memory.remember("key", "value")
+        backup = memory.export_memory(self.root / "nested" / "backup.json")
+        payload = json.loads(backup.read_text(encoding="utf-8"))
+        self.assertEqual(payload["schema_version"], memory.SCHEMA_VERSION)
+        self.assertEqual(payload["memories"][0]["key"], "key")
+        self.assertEqual(list(backup.parent.glob("*.tmp")), [])
+
     def test_legacy_json_import_remains_supported(self):
         legacy = self.root / "legacy-export.json"
         legacy.write_text(json.dumps({"name": "Ada"}), encoding="utf-8")
