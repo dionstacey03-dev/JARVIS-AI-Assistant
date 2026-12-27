@@ -53,6 +53,31 @@ class ActionExecutionTests(unittest.TestCase):
         result = orchestrator.execute_action(plan, {"get_status":executor}, retries=1, journal=self.journal)
         self.assertEqual(result["scope"], "assistant")
         self.assertEqual([r["status"] for r in self.journal.list_history()], ["succeeded","failed"])
+    def test_external_actions_are_approval_gated(self):
+        plan = orchestrator.create_action_plan(
+            "send_whatsapp", {"recipient": "+94771234567", "message": "Hello"}
+        )
+        executor = Mock()
+        with self.assertRaises(PermissionError):
+            orchestrator.execute_action(plan, {"send_whatsapp": executor}, journal=self.journal)
+        executor.assert_not_called()
+
+    def test_extract_screen_text_is_a_sensitive_approved_action(self):
+        plan = orchestrator.create_action_plan("extract_screen_text", {})
+        with self.assertRaises(PermissionError):
+            orchestrator.execute_action(plan, {"extract_screen_text": Mock()}, journal=self.journal)
+
+    def test_external_action_can_use_client_bounded_timeout_without_runner_abandonment(self):
+        plan = orchestrator.create_action_plan(
+            "send_whatsapp", {"recipient": "+94771234567", "message": "Hello"}
+        )
+        result = orchestrator.execute_action(
+            plan, {"send_whatsapp": lambda args, cancel: {"status": "sent"}},
+            user_approved=True, timeout_seconds=None, journal=self.journal
+        )
+        self.assertEqual(result["status"], "sent")
+        self.assertEqual(self.journal.list_history()[0]["status"], "succeeded")
+
     def test_non_retry_safe_action_cannot_be_retried(self):
         plan = orchestrator.create_action_plan("send_message", {"recipient":"+94771234567","message":"Hi"})
         with self.assertRaises(ValueError):
