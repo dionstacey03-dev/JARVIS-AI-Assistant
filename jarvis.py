@@ -273,13 +273,13 @@ def handle_google_command(command: str) -> str | None:
         return "Upcoming calendar events (next seven days):\n" + "\n".join(lines)
 
     whatsapp_match = re.fullmatch(
-        r"send whatsapp to (\\+?\\d{8,15}) message (.+)", command.strip(), flags=re.IGNORECASE
+        r"send whatsapp to (\+?\d{8,15}) message (.+)", command.strip(), flags=re.IGNORECASE
     )
     if whatsapp_match:
         recipient, message = (part.strip() for part in whatsapp_match.groups())
         _pending_google_action = {"kind": "send_whatsapp", "to": recipient, "message": message}
         return (
-            f"Review this WhatsApp message before sending.\\nTo: {recipient}\\nMessage: {message}\\n"
+            f"Review this WhatsApp message before sending.\nTo: {recipient}\nMessage: {message}\n"
             "Nothing has been sent. To approve these exact details, say 'confirm send whatsapp'. Say 'cancel' to discard."
         )
 
