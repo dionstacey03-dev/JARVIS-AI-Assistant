@@ -11,7 +11,7 @@ JARVIS is a local-first Windows desktop assistant built with Python. It combines
 - Read-only local network status (active adapters and local IP addresses)
 - Google and YouTube search shortcuts
 - User-defined command aliases for supported built-in actions
-- Local JSON memory for explicit remember/recall commands
+- Structured local SQLite memory with categories, search, optional expiry, and versioned backups
 - Optional local AI responses through Ollama
 - Read-only report of the processes currently using the most CPU
 - Read-only top memory-using process report
@@ -150,8 +150,8 @@ The Audio diagnostics panel identifies the selected recognition provider and whe
 - "List aliases", "Remove alias coding time"
 - "What time is it?", "What is the date?", "System uptime"
 - "My name is [name]", "What is my name?"
-- "Remember that [information]", "What do you remember?"
-- "What is on my screen?", "Disk space", "Storage status", "Top processes"
+- "Remember that [information]", "What do you remember?", "Search memories for ...", "Edit memory key = value", "Forget memory key"
+- "Analyze my screen" then "confirm screen analysis"; "Read my screen" then "confirm screen OCR"; "Disk space", "Storage status", "Top processes"
 - "Startup apps", "Which apps start with Windows?", "Ollama status", "Audio devices", "Ollama model storage"
 - "Goodbye"
 
@@ -161,7 +161,7 @@ The Audio diagnostics panel identifies the selected recognition provider and whe
 - Speech recognition defaults to Google's online service. With `JARVIS_STT_PROVIDER=vosk` and a local model, wake-word and command transcription run locally; audio is not sent to Google.
 - Edge TTS sends response text to Microsoft's online speech service, including when Vosk recognition is selected.
 - Ollama language and vision inference run locally after the models are downloaded.
-- Screen analysis captures the current desktop and sends the image to the configured local Ollama vision model. Use this only when appropriate for the content visible on screen.
+- Screen capture requires an explicit second-command confirmation. Images are held in a unique temporary file, processed only by a local Ollama endpoint, and deleted after analysis. Remote Ollama hosts are rejected. OCR also runs locally after confirmation.
 
 ## Development checks
 
@@ -179,10 +179,10 @@ Automated CI deliberately avoids accessing a real microphone, speaker, desktop s
 2. Submit `what time is it` and `open calculator`; confirm the response and application launch.
 3. Toggle Voice responses off and on; confirm typed requests still work in both states.
 4. Click Listen, speak a short sentence, and confirm the recognized request appears in the activity log.
-5. Submit `my name is Test User`, then `what is my name`; confirm the saved value is recalled. Remove the test entry from `data/memory.json` afterward if desired.
+5. Submit `my name is Test User`, then `what is my name`; confirm the saved value is recalled. Remove it with `forget my name` or `forget memory name` afterward.
 6. Start `python jarvis.py --voice`, say `Hey Jarvis`, and confirm it listens for a command after the wake phrase.
 7. With Ollama running and the configured model pulled, ask a general question; then stop Ollama and confirm JARVIS displays a helpful fallback instead of crashing.
-8. Ask `what is on my screen` with Ollama and the configured vision model running; confirm the image analysis responds as expected.
+8. Say `analyze my screen`, review the consent prompt, then say `confirm screen analysis` with Ollama and the configured vision model running. Confirm the screenshot is removed after the response.
 9. Close the desktop window while idle and confirm the process exits cleanly.
 
 Screen capture and cloud speech/TTS services can expose on-screen or spoken content to local or external services as described in the Privacy section above. Only run those checks when appropriate.
@@ -201,14 +201,12 @@ Conversation turns are stored in `data/conversation.json` (ignored by Git), capp
 
 ### Action approval and safety
 
-`orchestrator.py` separates planning from execution. External communication,
-calendar changes, email sending, and deletion are approval-gated. Unknown actions are
-rejected; there is no arbitrary shell execution tool exposed by the planner.
+`orchestrator.py` provides typed, allow-listed action plans, approval gates, and a local SQLite execution journal. Sensitive argument/result fields are redacted at rest. Retries are limited to explicitly retry-safe actions; timeouts use cooperative cancellation. Unknown actions are rejected; there is no arbitrary shell execution tool exposed by the planner.
 
 ### Optional integrations
 
 - WhatsApp: configure `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, and optionally
-  `WHATSAPP_API_VERSION`. Sending requires `user_approved=True` at the call site.
+  `WHATSAPP_API_VERSION`. In desktop/voice mode, `send whatsapp to +94771234567 message ...` previews the exact message and requires `confirm send whatsapp` as the next command.
 - Gmail and Google Calendar: install `requirements-google.txt`, configure a Google Cloud OAuth Desktop client using `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET`, then use the local OAuth helpers in `google_integrations.py`. Gmail message snippets and Calendar events are read through user-consented scopes; sending email and creating events require explicit approval.
 - No secrets belong in source files or committed configuration.
 
@@ -238,8 +236,7 @@ JARVIS now supports explicit local memory management commands:
 
 Deleting all memories requires a second, exact confirmation: "Confirm delete all memories".
 The confirmation is valid for the next request only; any other command cancels the pending
-deletion. "Cancel" also cancels it. Memory deletion affects only `data/memory.json`,
-not the separate conversation history in `data/conversation.json`.
+deletion. "Cancel" also cancels it. Memory deletion clears the SQLite memory store at `data/memory.sqlite3`; the legacy JSON import file is left untouched after migration. It does not clear the separate conversation history in `data/conversation.json`.
 
 
 ## Conversation history controls
