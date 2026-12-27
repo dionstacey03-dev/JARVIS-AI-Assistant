@@ -383,3 +383,6 @@ Start the local companion in one PowerShell window with .\run_companion.ps1, the
 ## Local secrets and integrations
 
 The root .env file is loaded by the desktop entry point and excluded from Git. Add OPENAI_API_KEY there only if you want cloud AI; otherwise local Ollama can be used. Gmail/Calendar require your own Google OAuth client ID/secret and consent flow. WhatsApp requires your own Meta Cloud API access token and phone-number ID. OCR additionally requires the Tesseract engine installed on Windows. Never commit these credentials or paste them into chat.
+
+
+For a single-window workflow, run start_all.ps1; it opens the local companion in a separate PowerShell window and then starts the desktop command center.
