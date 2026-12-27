@@ -6,8 +6,10 @@ retain the original key/value API so existing desktop commands stay compatible.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sqlite3
+import tempfile
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -272,32 +274,118 @@ def search_memories(query: str, limit: int = 20) -> list[dict[str, Any]]:
     return [record for _, record in matches[:limit]]
 
 
+def _normalize_import_timestamp(value: Any, field: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{field} must be an ISO 8601 timestamp")
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as error:
+        raise ValueError(f"{field} must be an ISO 8601 timestamp") from error
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc).isoformat()
+
+
 def export_memory(destination: str | Path) -> Path:
-    """Export a versioned JSON backup including category and provenance."""
+    """Write a versioned memory backup atomically to avoid partial/corrupt files."""
     path = Path(destination)
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {"schema_version": SCHEMA_VERSION, "memories": get_memory_records()}
-    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    return path
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=path.parent,
+            prefix=f".{path.name}.", suffix=".tmp", delete=False,
+        ) as temporary:
+            temporary_path = Path(temporary.name)
+            json.dump(payload, temporary, ensure_ascii=False, indent=2, allow_nan=False)
+            temporary.write("\n")
+            temporary.flush()
+            os.fsync(temporary.fileno())
+        os.replace(temporary_path, path)
+        return path
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
 
 
-def import_memory(source: str | Path) -> int:
-    """Import a legacy key/value JSON object or a versioned JARVIS export."""
-    payload = json.loads(Path(source).read_text(encoding="utf-8"))
-    if isinstance(payload, dict) and isinstance(payload.get("memories"), list):
-        records = payload["memories"]
-    elif isinstance(payload, dict):
-        records = [{"key": key, "value": value, "category": "general", "source": "legacy_import"}
-                   for key, value in payload.items()]
+def import_memory(source: str | Path, *, overwrite: bool = False) -> int:
+    """Validate an entire backup before atomically importing any records."""
+    if not isinstance(overwrite, bool):
+        raise TypeError("overwrite must be a boolean")
+    try:
+        payload = json.loads(Path(source).read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        raise ValueError("Memory backup could not be read as valid UTF-8 JSON") from error
+
+    if not isinstance(payload, dict):
+        raise ValueError("Memory import must be a JSON object")
+    if "memories" in payload:
+        if not isinstance(payload["memories"], list):
+            raise ValueError("Versioned memory backup must contain a memories list")
+        version = payload.get("schema_version")
+        if isinstance(version, bool) or not isinstance(version, int) or version < 1:
+            raise ValueError("Versioned memory backup has an invalid schema_version")
+        if version > SCHEMA_VERSION:
+            raise ValueError("Memory backup was created by a newer JARVIS version")
+        raw_records = payload["memories"]
+    elif "schema_version" in payload:
+        raise ValueError("Versioned memory backup is missing its memories list")
     else:
-        raise ValueError("Memory import must be a JSON object or versioned JARVIS export")
-    imported = 0
-    for record in records:
-        if not isinstance(record, dict) or not isinstance(record.get("key"), str):
+        raw_records = [
+            {"key": key, "value": value, "category": "general", "source": "legacy_import"}
+            for key, value in payload.items()
+        ]
+
+    allowed_fields = {"key", "value", "category", "source", "created_at", "updated_at", "expires_at"}
+    records = []
+    seen_keys = set()
+    for index, record in enumerate(raw_records):
+        if not isinstance(record, dict) or not allowed_fields.issuperset(record):
+            raise ValueError(f"Memory record {index + 1} has an invalid shape")
+        key = record.get("key")
+        if not isinstance(key, str) or not key.strip() or len(key.strip()) > 200:
+            raise ValueError(f"Memory record {index + 1} has an invalid key")
+        key = key.strip()
+        if key in seen_keys:
+            raise ValueError(f"Memory backup contains duplicate key: {key}")
+        seen_keys.add(key)
+        if "value" not in record:
+            raise ValueError(f"Memory record '{key}' is missing its value")
+        try:
+            value_json = json.dumps(record["value"], ensure_ascii=False, allow_nan=False)
+        except (TypeError, ValueError) as error:
+            raise ValueError(f"Memory record '{key}' contains a non-JSON value") from error
+        category = record.get("category", "general")
+        if not isinstance(category, str) or category not in CATEGORIES:
+            raise ValueError(f"Memory record '{key}' has an unsupported category")
+        source_value = record.get("source", "import")
+        if not isinstance(source_value, str) or not source_value.strip() or len(source_value) > 100:
+            raise ValueError(f"Memory record '{key}' has an invalid source")
+        timestamp = _now()
+        created_at = _normalize_import_timestamp(record["created_at"], "created_at") if "created_at" in record else timestamp
+        updated_at = _normalize_import_timestamp(record["updated_at"], "updated_at") if "updated_at" in record else timestamp
+        expires_at = _normalize_import_timestamp(record["expires_at"], "expires_at") if record.get("expires_at") is not None else None
+        if expires_at is not None and expires_at <= _now():
             continue
-        remember(record["key"], record.get("value"),
-                 category=record.get("category", "general"),
-                 source=record.get("source", "import"),
-                 expires_at=record.get("expires_at"))
-        imported += 1
+        records.append((key, value_json, category, source_value.strip(), created_at, updated_at, expires_at))
+
+    imported = 0
+    with _database() as connection:
+        _purge_expired(connection)
+        existing = {row["key"] for row in connection.execute("SELECT key FROM memories")}
+        for record in records:
+            if record[0] in existing and not overwrite:
+                continue
+            connection.execute(
+                """INSERT INTO memories
+                   (key, value_json, category, source, created_at, updated_at, expires_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(key) DO UPDATE SET
+                     value_json=excluded.value_json, category=excluded.category,
+                     source=excluded.source, updated_at=excluded.updated_at,
+                     expires_at=excluded.expires_at""",
+                record,
+            )
+            imported += 1
     return imported

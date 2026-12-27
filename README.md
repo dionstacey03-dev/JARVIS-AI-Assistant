@@ -317,7 +317,7 @@ Forget memory favorite_editor
 Show my memories
 ```
 
-Memory backups can be created and restored by the local Python API: `memory.export_memory(path)` and `memory.import_memory(path)`. Exports are versioned JSON and retain category and provenance. Memory search runs locally and does not send saved data to an AI provider. The existing explicit confirmation remains required before deleting every saved memory.
+Memory backups can be created and restored by the local Python API: `memory.export_memory(path)` and `memory.import_memory(path)`. Exports are atomic, versioned JSON and retain category, provenance, timestamps, and expiry. Imports validate the complete file before writing, reject duplicate keys and unsupported future schemas, and preserve existing records unless `overwrite=True` is explicitly passed. Memory search runs locally and does not send saved data to an AI provider. The existing explicit confirmation remains required before deleting every saved memory.
 
 
 Memory entries may be assigned an expiry through the local Python API using `remember(..., expires_in_days=30)`. Entries without an explicit expiry are retained until the user deletes them. Expired entries are purged when memory is read. Use `edit memory key = new value` and `forget memory key` for direct desktop/voice management.
