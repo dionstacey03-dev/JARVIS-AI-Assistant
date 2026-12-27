@@ -346,3 +346,6 @@ This is a local desktop integration. Google credentials and message/calendar dat
 - `send email to address@example.com subject Subject text body Message text` previews the exact email. It sends only after the next command is `confirm send email`.
 - `create calendar event Title start 2026-12-28T10:00 end 2026-12-28T11:00` previews the event. It creates only after the next command is `confirm create calendar event`.
 - `cancel` discards a pending action. Any unrelated next command also expires the pending approval.
+
+
+- `send whatsapp to +94771234567 message Message text` previews the exact WhatsApp message. It sends only after the next command is `confirm send whatsapp`; `cancel` discards it. Configure `WHATSAPP_ACCESS_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` locally first.

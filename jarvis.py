@@ -207,6 +207,13 @@ def handle_google_command(command: str) -> str | None:
                 pending["to"], pending["subject"], pending["body"], user_approved=True
             )
             return f"Email sent. Message ID: {result.get('message_id', 'unknown')}."
+        if pending["kind"] == "send_whatsapp" and normalized == "confirm send whatsapp":
+            from integrations import send_whatsapp_message
+            result = send_whatsapp_message(
+                pending["to"], pending["message"], user_approved=True
+            )
+            return "WhatsApp message sent." if result.get("status") == "sent" else "WhatsApp message status: unknown."
+
         if pending["kind"] == "create_event" and normalized == "confirm create calendar event":
             from integrations import create_calendar_event
             result = create_calendar_event(
@@ -216,7 +223,7 @@ def handle_google_command(command: str) -> str | None:
             return f"Calendar event created. Event ID: {result.get('event_id', 'unknown')}."
         # Any other next command expires the pending approval before normal routing.
 
-    if normalized in {"confirm send email", "confirm create calendar event"}:
+    if normalized in {"confirm send email", "confirm create calendar event", "confirm send whatsapp"}:
         return "There is no matching Google action awaiting approval."
 
     if normalized in {"connect gmail", "connect google mail"}:
@@ -264,6 +271,20 @@ def handle_google_command(command: str) -> str | None:
             return "No upcoming calendar events were found for the next seven days."
         lines = [f"{item.get('start', '')} — {item.get('summary') or '(no title)'}" for item in events]
         return "Upcoming calendar events (next seven days):\n" + "\n".join(lines)
+
+    whatsapp_match = re.fullmatch(
+        r"send whatsapp to (\\+?\\d{8,15}) message (.+)", command.strip(), flags=re.IGNORECASE
+    )
+    if whatsapp_match:
+        recipient, message = (part.strip() for part in whatsapp_match.groups())
+        _pending_google_action = {"kind": "send_whatsapp", "to": recipient, "message": message}
+        return (
+            f"Review this WhatsApp message before sending.\\nTo: {recipient}\\nMessage: {message}\\n"
+            "Nothing has been sent. To approve these exact details, say 'confirm send whatsapp'. Say 'cancel' to discard."
+        )
+
+    if normalized.startswith("send whatsapp"):
+        return "Use: send whatsapp to +94771234567 message Your message text"
 
     email_match = re.fullmatch(
         r"send email to (\S+) subject (.+?) body (.+)", command.strip(), flags=re.IGNORECASE
