@@ -34,6 +34,11 @@ class SQLiteMemoryStoreTests(unittest.TestCase):
         self.legacy_file.write_text(json.dumps({"name": "Changed"}), encoding="utf-8")
         self.assertEqual(memory.recall("name"), "Test User")
 
+    def test_search_ranks_multiword_matches_across_underscored_keys(self):
+        memory.remember("favorite_editor", "Visual Studio Code", category="preference")
+        results = memory.search_memories("favorite editor visual studio")
+        self.assertEqual(results[0]["key"], "favorite_editor")
+
     def test_search_finds_keys_and_values_case_insensitively(self):
         memory.remember("favorite_editor", "Visual Studio Code", category="preference")
         self.assertEqual(memory.search_memories("visual studio")[0]["key"], "favorite_editor")

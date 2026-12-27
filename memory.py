@@ -6,6 +6,7 @@ retain the original key/value API so existing desktop commands stay compatible.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -247,20 +248,28 @@ def get_memory_records(category: str | None = None) -> list[dict[str, Any]]:
 
 
 def search_memories(query: str, limit: int = 20) -> list[dict[str, Any]]:
-    """Search keys and serialized values locally; never sends memory to a provider."""
+    """Rank local memory records by matching query terms; never contacts a provider."""
     term = (query or "").strip().casefold()
     if not term:
         return []
-    if not isinstance(limit, int) or limit < 1 or limit > 100:
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1 or limit > 100:
         raise ValueError("limit must be between 1 and 100")
+    terms = set(re.findall(r"[a-z0-9]{2,}", term))
+    if not terms:
+        return []
     matches = []
     for record in get_memory_records():
-        searchable = f"{record['key']} {json.dumps(record['value'], ensure_ascii=False)}".casefold()
-        if term in searchable:
-            matches.append(record)
-            if len(matches) >= limit:
-                break
-    return matches
+        searchable = (
+            record["key"].replace("_", " ").replace("-", " ")
+            + " " + json.dumps(record["value"], ensure_ascii=False)
+            + " " + record["category"] + " " + record["source"]
+        ).casefold()
+        score = sum(1 for token in terms if token in searchable)
+        if score:
+            matches.append((score, record))
+    matches.sort(key=lambda item: item[1]["updated_at"], reverse=True)
+    matches.sort(key=lambda item: item[0], reverse=True)
+    return [record for _, record in matches[:limit]]
 
 
 def export_memory(destination: str | Path) -> Path:

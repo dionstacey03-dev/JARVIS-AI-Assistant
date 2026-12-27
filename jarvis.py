@@ -236,6 +236,13 @@ def handle_google_command(command: str) -> str | None:
     if normalized in {"confirm send email", "confirm create calendar event", "confirm send whatsapp", "confirm screen analysis", "confirm screen ocr"}:
         return "There is no matching action awaiting approval."
 
+    if normalized.startswith("ask using memory:"):
+        question = command.strip()[len("ask using memory:"):].strip()
+        if not question:
+            return "Use: ask using memory: your question"
+        from ai import ask_ai_with_memory
+        return ask_ai_with_memory(question)
+
     if normalized in {"connect gmail", "connect google mail"}:
         from google_integrations import connect_google
         return connect_google("gmail")

@@ -51,7 +51,7 @@ Implemented in the SQLite memory foundation:
 
 Still outstanding for V3.2:
 - Add stronger import validation and a dedicated backup recovery test matrix.
-- Add structured memory retrieval to AI context only under explicit user control and with provenance-aware filtering.
+- Add explicit `ask using memory: ...` retrieval with category/source provenance; force local-only inference for any request that includes memory context.
 
 Also implemented after the initial SQLite foundation:
 - Add optional per-entry expiry and automatic local purge on read.
