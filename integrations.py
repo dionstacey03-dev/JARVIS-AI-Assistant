@@ -7,6 +7,7 @@ work rather than silently using a user's account.
 from __future__ import annotations
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 
@@ -50,10 +51,20 @@ def send_whatsapp_message(to: str, message: str, *, user_approved: bool = False)
     version = os.getenv("WHATSAPP_API_VERSION", "v23.0")
     if not token or not phone_id:
         raise RuntimeError("Configure WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID first.")
-    if not to.strip() or not message.strip():
-        raise ValueError("Recipient and message are required.")
+    if not re.fullmatch(r"\d{5,30}", phone_id):
+        raise ValueError("WHATSAPP_PHONE_NUMBER_ID must contain only digits.")
+    if not re.fullmatch(r"v\d+\.\d+", version):
+        raise ValueError("WHATSAPP_API_VERSION must use the format vNN.N.")
+    raw_recipient = (to or "").strip()
+    if not re.fullmatch(r"\+?[0-9\s().-]+", raw_recipient):
+        raise ValueError("Provide a valid international phone number and a non-empty message.")
+    recipient = re.sub(r"\D", "", raw_recipient)
+    if not re.fullmatch(r"[1-9]\d{7,14}", recipient) or not isinstance(message, str) or not message.strip():
+        raise ValueError("Provide a valid international phone number and a non-empty message.")
+    if len(message) > 4096:
+        raise ValueError("WhatsApp text messages cannot exceed 4096 characters.")
     payload = json.dumps({
-        "messaging_product": "whatsapp", "to": to,
+        "messaging_product": "whatsapp", "to": recipient,
         "type": "text", "text": {"body": message}
     }).encode("utf-8")
     request = urllib.request.Request(
