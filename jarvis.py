@@ -6,7 +6,7 @@ import argparse
 import time
 
 from aliases import create_alias, load_aliases, remove_alias
-from memory import forget, get_all_memories, recall, remember, save_memory, search_memories
+from memory import forget, get_all_memories, get_memory_records, recall, remember, save_memory, search_memories
 from conversation import clear_history, load_history
 
 
@@ -120,6 +120,26 @@ def handle_memory_command(command: str) -> str | None:
                 return "Please provide both a memory key and value."
             remember(key.strip(), value.strip(), category=category, source="explicit_user")
             return f"Saved {category} '{key.strip()}' locally."
+
+    if normalized.startswith("forget memory "):
+        key = command.strip()[len("forget memory "):].strip()
+        if not key:
+            return "Please provide the memory key to delete."
+        return f"Deleted memory '{key}'." if forget(key) else f"I couldn't find memory '{key}'."
+
+    if normalized.startswith("edit memory "):
+        definition = command.strip()[len("edit memory "):].strip()
+        if "=" not in definition:
+            return "Use: edit memory key = new value"
+        key, value = definition.split("=", 1)
+        key, value = key.strip(), value.strip()
+        if not key or not value:
+            return "Please provide both a memory key and its new value."
+        existing = next((item for item in get_memory_records() if item["key"] == key), None)
+        if existing is None:
+            return f"I couldn't find memory '{key}'."
+        remember(key, value, category=existing["category"], source="explicit_user", expires_at=existing["expires_at"])
+        return f"Updated memory '{key}' locally."
 
     if normalized.startswith("search memories for "):
         query = command.strip()[len("search memories for "):].strip()
