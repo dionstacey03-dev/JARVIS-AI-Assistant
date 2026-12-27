@@ -37,6 +37,8 @@ OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3:latest")
 DEFAULT_DASHBOARD_ORIGINS = (
     "https://jarvis-dashboard-three-xi.vercel.app",
     "https://jarvis-dashboard-dionstacey03-9459.vercel.app",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
 )
 ALLOWED_ORIGINS = [
     value.strip()
