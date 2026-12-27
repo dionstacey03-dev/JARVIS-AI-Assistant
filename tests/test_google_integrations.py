@@ -50,6 +50,15 @@ class GoogleIntegrationTests(unittest.TestCase):
         raw = messages.send.call_args.kwargs["body"]["raw"]
         self.assertIn(b"Subject: Hello", base64.urlsafe_b64decode(raw))
 
+    def test_aware_calendar_times_are_normalized_to_requested_zone(self):
+        parsed = google._parse_event_time("2026-12-28T04:30:00+00:00", "Asia/Colombo")
+        self.assertEqual(parsed.strftime("%z"), "+0530")
+        self.assertEqual(parsed.hour, 10)
+
+    def test_disconnect_rejects_unknown_service(self):
+        with self.assertRaises(ValueError):
+            google.disconnect_google("drive")
+
     def test_calendar_creation_requires_approval_before_api_access(self):
         with patch.object(google, "_google_service") as service:
             with self.assertRaises(PermissionError):

@@ -13,7 +13,6 @@ import urllib.parse
 import urllib.request
 from datetime import datetime
 from email.mime.text import MIMEText
-from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -67,6 +66,7 @@ def _client_config() -> dict[str, Any]:
 def connect_google(service: str) -> str:
     """Open Google's user-consent flow and save tokens in the OS credential vault."""
     scopes = _scopes(service)
+    keyring = _keyring()
     try:
         from google_auth_oauthlib.flow import InstalledAppFlow
     except ImportError as error:
@@ -76,7 +76,7 @@ def connect_google(service: str) -> str:
         host="localhost", port=0, open_browser=True,
         access_type="offline", prompt="consent",
     )
-    _keyring().set_password(KEYRING_SERVICE, service, credentials.to_json())
+    keyring.set_password(KEYRING_SERVICE, service, credentials.to_json())
     return f"{service.title()} account authorization completed. Tokens are stored in the OS credential vault."
 
 
@@ -124,6 +124,7 @@ def google_service_status() -> dict[str, str]:
 
 def disconnect_google(service: str) -> bool:
     """Revoke a saved Google token where possible, then remove it from the OS vault."""
+    _scopes(service)
     keyring = _keyring()
     token_json = keyring.get_password(KEYRING_SERVICE, service)
     if not token_json:
@@ -204,11 +205,11 @@ def _parse_event_time(value: str, time_zone: str) -> datetime:
         parsed = datetime.fromisoformat(value)
     except (TypeError, ValueError, ZoneInfoNotFoundError) as error:
         raise ValueError("Provide valid ISO 8601 event times and an installed IANA time zone.") from error
-    return parsed.replace(tzinfo=zone) if parsed.tzinfo is None else parsed
+    return parsed.replace(tzinfo=zone) if parsed.tzinfo is None else parsed.astimezone(zone)
 
 
 def list_calendar_events(time_min: str, time_max: str, *, time_zone: str = "Asia/Colombo", max_results: int = 20) -> list[dict[str, str]]:
-    if not 1 <= max_results <= 100:
+    if isinstance(max_results, bool) or not isinstance(max_results, int) or not 1 <= max_results <= 100:
         raise ValueError("max_results must be between 1 and 100")
     start = _parse_event_time(time_min, time_zone)
     end = _parse_event_time(time_max, time_zone)
