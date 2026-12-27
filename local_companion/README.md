@@ -54,3 +54,6 @@ In the dashboard Assistant page, choose **Hybrid (cloud first)** or **Local only
 ### Local action history
 
 The authenticated `GET /api/actions/history?limit=50` endpoint reads the desktop app's `data/action_runs.sqlite3` journal in read-only mode. It is loopback-only, requires the same 32+ character bearer token as chat, and returns only the redacted fields already stored by the action journal. Set `JARVIS_ACTION_LOG_FILE` only if your desktop app stores the journal somewhere other than the repository's `data` folder.
+
+
+On Windows, use the repository-level run_companion.ps1 launcher. It starts Uvicorn on 127.0.0.1:8765 and loads local_companion/.env. The repository setup_windows.ps1 script creates that private environment file with a random token if it does not already exist.

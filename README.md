@@ -24,7 +24,7 @@ JARVIS is a local-first Windows desktop assistant built with Python. It combines
 ## Requirements
 
 - Windows 10 or 11
-- Python 3.10 or newer
+- Python 3.11 or newer
 - A working microphone for voice features
 - Internet access for Google speech recognition and Edge TTS
 - [Ollama](https://ollama.com) for AI answers and screen-image analysis
@@ -367,3 +367,22 @@ Approved Gmail, Calendar, WhatsApp, screen-vision, and OCR operations pass throu
 
 
 The dashboard's **Activity** section reads recent action records directly from the authenticated loopback companion. It never reads the hosted backend or exposes the journal to cloud services; sensitive values are redacted before the local SQLite write.
+
+
+## Windows quick setup
+
+Open PowerShell in the repository folder and run:
+
+    Set-ExecutionPolicy -Scope Process Bypass
+    .\setup_windows.ps1
+
+Optional integrations can be installed during setup with -WithGoogle, -WithOCR, or -WithOfflineVoice. The installer creates the virtual environment, installs desktop and local-companion dependencies, creates the root .env from .env.example, and generates a private companion token. It prefers Python 3.13, 3.12, or 3.11. If only Python 3.14 is available, PyAudio may require installing Python 3.13 instead.
+
+Start the local companion in one PowerShell window with .\run_companion.ps1, then start the desktop command center with .\run_jarvis.ps1. Copy JARVIS_COMPANION_TOKEN from local_companion/.env into the dashboard Assistant tab. Keep that token private. The companion binds to 127.0.0.1 only.
+
+## Local secrets and integrations
+
+The root .env file is loaded by the desktop entry point and excluded from Git. Add OPENAI_API_KEY there only if you want cloud AI; otherwise local Ollama can be used. Gmail/Calendar require your own Google OAuth client ID/secret and consent flow. WhatsApp requires your own Meta Cloud API access token and phone-number ID. OCR additionally requires the Tesseract engine installed on Windows. Never commit these credentials or paste them into chat.
+
+
+For a single-window workflow, run start_all.ps1; it opens the local companion in a separate PowerShell window and then starts the desktop command center.
