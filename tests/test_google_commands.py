@@ -18,11 +18,11 @@ class GoogleCommandTests(unittest.TestCase):
         )
         self.assertIn("Nothing has been sent", preview)
         self.assertIn("person@example.com", preview)
-        with patch("integrations.send_gmail_message", return_value={"message_id": "m-1"}) as send:
+        with patch("jarvis._execute_approved_action", return_value={"message_id": "m-1"}) as execute:
             result = jarvis.handle_google_command("confirm send email")
-        send.assert_called_once_with(
-            "person@example.com", "Hello", "Test message", user_approved=True
-        )
+        execute.assert_called_once_with("send_email", {
+            "to": "person@example.com", "subject": "Hello", "body": "Test message"
+        })
         self.assertIn("Email sent", result)
         self.assertIsNone(jarvis._pending_google_action)
 
@@ -31,9 +31,9 @@ class GoogleCommandTests(unittest.TestCase):
             "send email to person@example.com subject Hello body Test message"
         )
         self.assertIsNone(jarvis.handle_google_command("what time is it"))
-        with patch("integrations.send_gmail_message") as send:
+        with patch("jarvis._execute_approved_action") as execute:
             result = jarvis.handle_google_command("confirm send email")
-        send.assert_not_called()
+        execute.assert_not_called()
         self.assertIn("no matching", result.casefold())
 
     def test_cancel_discards_pending_email(self):
@@ -48,12 +48,11 @@ class GoogleCommandTests(unittest.TestCase):
             "create calendar event Project review start 2026-12-28T10:00 end 2026-12-28T11:00"
         )
         self.assertIn("Nothing has been created", preview)
-        with patch("integrations.create_calendar_event", return_value={"event_id": "e-1"}) as create:
+        with patch("jarvis._execute_approved_action", return_value={"event_id": "e-1"}) as execute:
             result = jarvis.handle_google_command("confirm create calendar event")
-        create.assert_called_once_with(
-            "Project review", "2026-12-28T10:00", "2026-12-28T11:00",
-            time_zone="Asia/Colombo", user_approved=True
-        )
+        execute.assert_called_once_with("create_calendar_event", {
+            "summary": "Project review", "start": "2026-12-28T10:00", "end": "2026-12-28T11:00"
+        })
         self.assertIn("Calendar event created", result)
 
     def test_connect_gmail_starts_local_consent_flow(self):

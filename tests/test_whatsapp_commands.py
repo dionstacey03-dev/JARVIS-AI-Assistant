@@ -18,11 +18,11 @@ class WhatsAppCommandTests(unittest.TestCase):
         )
         self.assertIn("Nothing has been sent", preview)
         self.assertIn("+94771234567", preview)
-        with patch("integrations.send_whatsapp_message", return_value={"status": "sent"}) as send:
+        with patch("jarvis._execute_approved_action", return_value={"status": "sent"}) as execute:
             response = jarvis.handle_google_command("confirm send whatsapp")
-        send.assert_called_once_with(
-            "+94771234567", "Hello from JARVIS", user_approved=True
-        )
+        execute.assert_called_once_with("send_whatsapp", {
+            "recipient": "+94771234567", "message": "Hello from JARVIS"
+        })
         self.assertIn("sent", response.casefold())
 
     def test_whatsapp_confirmation_expires_after_other_command(self):
@@ -30,9 +30,9 @@ class WhatsAppCommandTests(unittest.TestCase):
             "send whatsapp to +94771234567 message Hello from JARVIS"
         )
         self.assertIsNone(jarvis.handle_google_command("show recent conversation"))
-        with patch("integrations.send_whatsapp_message") as send:
+        with patch("jarvis._execute_approved_action") as execute:
             response = jarvis.handle_google_command("confirm send whatsapp")
-        send.assert_not_called()
+        execute.assert_not_called()
         self.assertIn("no matching", response.casefold())
 
     def test_invalid_whatsapp_number_is_rejected_with_usage(self):

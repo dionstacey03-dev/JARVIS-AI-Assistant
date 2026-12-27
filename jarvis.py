@@ -191,6 +191,16 @@ def handle_memory_command(command: str) -> str | None:
 _pending_google_action: dict | None = None
 
 
+def _execute_approved_action(action_name: str, arguments: dict) -> object:
+    """Run a confirmed action through the allow-listed executor registry and local journal."""
+    from action_executors import build_default_executors
+    from orchestrator import create_action_plan, execute_action
+    plan = create_action_plan(action_name, arguments)
+    # External APIs apply their own bounded HTTP timeouts. Avoid abandoning an in-flight
+    # irreversible request at the orchestration thread timeout boundary.
+    return execute_action(plan, build_default_executors(), user_approved=True, timeout_seconds=None)
+
+
 def handle_google_command(command: str) -> str | None:
     """Handle local Google account commands with one-turn, exact-detail approvals."""
     global _pending_google_action
@@ -202,34 +212,27 @@ def handle_google_command(command: str) -> str | None:
         if normalized == "cancel":
             return "The pending Google action was cancelled."
         if pending["kind"] == "send_email" and normalized == "confirm send email":
-            from integrations import send_gmail_message
-            result = send_gmail_message(
-                pending["to"], pending["subject"], pending["body"], user_approved=True
-            )
+            result = _execute_approved_action("send_email", {
+                "to": pending["to"], "subject": pending["subject"], "body": pending["body"]
+            })
             return f"Email sent. Message ID: {result.get('message_id', 'unknown')}."
         if pending["kind"] == "screen_analysis" and normalized == "confirm screen analysis":
-            from vision import capture_and_analyze_screen
-            return capture_and_analyze_screen(
-                "Describe the visible application, main content, and relevant on-screen text.",
-                user_approved=True,
-            )
+            return _execute_approved_action("analyze_screen", {
+                "question": "Describe the visible application, main content, and relevant on-screen text."
+            })
         if pending["kind"] == "screen_ocr" and normalized == "confirm screen ocr":
-            from ocr import capture_and_ocr_screen
-            return capture_and_ocr_screen(user_approved=True)
+            return _execute_approved_action("extract_screen_text", {})
 
         if pending["kind"] == "send_whatsapp" and normalized == "confirm send whatsapp":
-            from integrations import send_whatsapp_message
-            result = send_whatsapp_message(
-                pending["to"], pending["message"], user_approved=True
-            )
+            result = _execute_approved_action("send_whatsapp", {
+                "recipient": pending["to"], "message": pending["message"]
+            })
             return "WhatsApp message sent." if result.get("status") == "sent" else "WhatsApp message status: unknown."
 
         if pending["kind"] == "create_event" and normalized == "confirm create calendar event":
-            from integrations import create_calendar_event
-            result = create_calendar_event(
-                pending["summary"], pending["start"], pending["end"],
-                time_zone="Asia/Colombo", user_approved=True,
-            )
+            result = _execute_approved_action("create_calendar_event", {
+                "summary": pending["summary"], "start": pending["start"], "end": pending["end"]
+            })
             return f"Calendar event created. Event ID: {result.get('event_id', 'unknown')}."
         # Any other next command expires the pending approval before normal routing.
 

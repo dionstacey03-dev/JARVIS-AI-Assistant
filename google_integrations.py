@@ -104,10 +104,14 @@ def _credentials(service: str):
 def _google_service(service: str):
     try:
         from googleapiclient.discovery import build
+        import httplib2
     except ImportError as error:
         raise GoogleOAuthError("Install optional Google integration dependencies from requirements-google.txt.") from error
     api, version = ("gmail", "v1") if service == "gmail" else ("calendar", "v3")
-    return build(api, version, credentials=_credentials(service), cache_discovery=False)
+    return build(
+        api, version, credentials=_credentials(service),
+        http=httplib2.Http(timeout=15), cache_discovery=False,
+    )
 
 
 def google_service_status() -> dict[str, str]:
