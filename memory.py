@@ -366,10 +366,13 @@ def import_memory(source: str | Path, *, overwrite: bool = False) -> int:
         created_at = _normalize_import_timestamp(record["created_at"], "created_at") if "created_at" in record else timestamp
         updated_at = _normalize_import_timestamp(record["updated_at"], "updated_at") if "updated_at" in record else timestamp
         expires_at = _normalize_import_timestamp(record["expires_at"], "expires_at") if record.get("expires_at") is not None else None
+        if expires_at is not None and expires_at <= _now():
+            continue
         records.append((key, value_json, category, source_value.strip(), created_at, updated_at, expires_at))
 
     imported = 0
     with _database() as connection:
+        _purge_expired(connection)
         existing = {row["key"] for row in connection.execute("SELECT key FROM memories")}
         for record in records:
             if record[0] in existing and not overwrite:

@@ -49,14 +49,15 @@ Implemented in the SQLite memory foundation:
 - Add local case-insensitive search plus versioned JSON export/import (including legacy JSON imports).
 - Add explicit category commands: `remember preference: key = value`, `remember task: key = value`, `remember fact: key = value`, and `remember conversation_summary: key = value`.
 
-Still outstanding for V3.2:
-- Add atomic backup export/import, full-file validation before writes, duplicate/future-version rejection, overwrite protection, and backup recovery tests.
-- Add explicit `ask using memory: ...` retrieval with category/source provenance; force local-only inference for any request that includes memory context.
-
-Also implemented after the initial SQLite foundation:
+Implemented after the initial SQLite foundation:
 - Add optional per-entry expiry and automatic local purge on read.
 - Add voice/desktop edit-by-key and delete-by-key commands.
 - Add schema-v1-to-v2 migration and expiry validation tests.
+- Add atomic backup export/import with full-file validation, duplicate/future-version rejection, overwrite protection, and recovery tests.
+- Add explicit `ask using memory: ...` retrieval with category/source provenance; memory-assisted requests force local-only inference.
+
+Remaining validation:
+- Perform a restore drill with the user's real local backup file before treating backup recovery as operationally verified.
 
 ### V3.3 Agent orchestration
 
