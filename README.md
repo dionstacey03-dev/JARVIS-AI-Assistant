@@ -336,3 +336,13 @@ Memory entries may be assigned an expiry through the local Python API using `rem
 6. Use `disconnect_google("gmail")` or `disconnect_google("calendar")` to revoke and remove saved credentials.
 
 This is a local desktop integration. Google credentials and message/calendar data are not sent to the hosted JARVIS API. Real account authorization and end-to-end validation still require your Google OAuth client and consent.
+
+
+### Desktop/voice Google commands
+
+- `connect gmail` / `connect calendar` opens the local Google consent flow.
+- `check email` reads recent message snippets; it does not fetch full message bodies.
+- `upcoming calendar events` lists the next seven days in Asia/Colombo time.
+- `send email to address@example.com subject Subject text body Message text` previews the exact email. It sends only after the next command is `confirm send email`.
+- `create calendar event Title start 2026-12-28T10:00 end 2026-12-28T11:00` previews the event. It creates only after the next command is `confirm create calendar event`.
+- `cancel` discards a pending action. Any unrelated next command also expires the pending approval.
