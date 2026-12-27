@@ -2,6 +2,14 @@
 
 from __future__ import annotations
 
+# Load local secrets/config before importing modules that read environment variables.
+try:
+    from dotenv import load_dotenv
+    from pathlib import Path
+    load_dotenv(Path(__file__).resolve().with_name(".env"), override=False)
+except ImportError:
+    pass
+
 import argparse
 import re
 import time

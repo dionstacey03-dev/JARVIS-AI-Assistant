@@ -13,3 +13,6 @@ pygame>=2.6.1
 
 # IANA time zone database (needed on Windows for zoneinfo)
 tzdata>=2024.1
+
+# Load local .env configuration for desktop and optional integrations
+python-dotenv>=1.2.4,<2.0.0
