@@ -108,7 +108,7 @@ function App(){
       setActionHistory([])
     }finally{setActionHistoryLoading(false)}
   }
-  useEffect(()=>{if(section==='Activity') loadActionHistory()},[section,localToken])
+  useEffect(()=>{if(section==='Activity') loadActionHistory()},[section])
   const greeting = useMemo(()=>{const h=time.getHours();return h<12?'Good morning':h<18?'Good afternoon':'Good evening'},[time])
   const nav=[{label:'Overview',icon:LayoutDashboard},{label:'Assistant',icon:Bot},{label:'Activity',icon:Activity},{label:'System monitor',icon:Monitor},{label:'Integrations',icon:Wifi},{label:'Memory',icon:BrainCircuit}]
   return <div className="app-shell">
