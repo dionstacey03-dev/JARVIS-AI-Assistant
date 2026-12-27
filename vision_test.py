@@ -1,41 +1,12 @@
-from pathlib import Path
+"""Manual, consent-gated local screen vision smoke test."""
+from vision import capture_and_analyze_screen
 
-from PIL import ImageGrab
-
-from vision import analyze_image
-
-
-SCREENSHOT = Path("data") / "screen.png"
-
-
-def take_screenshot() -> None:
-    """Capture the current Windows screen."""
-
-    SCREENSHOT.parent.mkdir(
-        parents=True,
-        exist_ok=True,
-    )
-
-    image = ImageGrab.grab()
-
-    image.save(SCREENSHOT)
-
-    print(f"Screenshot saved to: {SCREENSHOT}")
-
-
-take_screenshot()
-
-
-print("\n👁️ JARVIS is analyzing your screen...\n")
-
-
-answer = analyze_image(
-    str(SCREENSHOT),
-    "Describe what you can see on this screen. "
-    "Mention the main application, visible windows, "
-    "and important text if you can read it."
-)
-
-
-print("JARVIS Vision:")
-print(answer)
+if __name__ == "__main__":
+    approved = input("Capture and analyze your current screen locally? Type YES to approve: ").strip()
+    if approved == "YES":
+        print(capture_and_analyze_screen(
+            "Describe the visible application and important on-screen information.",
+            user_approved=True,
+        ))
+    else:
+        print("Screen analysis cancelled.")

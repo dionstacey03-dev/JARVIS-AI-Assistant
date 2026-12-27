@@ -72,9 +72,18 @@ Still outstanding:
 - Add a desktop approval/history panel so users can review pending and completed actions.
 
 ### V3.4 Desktop intelligence
-- Add explicit permission controls for screenshots, OCR, and application context.
-- Keep screen analysis local by default and show when a capture is being processed.
-- Add confirmation before any UI action that can change or submit data.
+
+Implemented:
+- Add one-shot, second-command approval before screen capture, vision analysis, or OCR.
+- Save screenshots only to uniquely named temporary files and delete them after processing, including on errors.
+- Restrict vision analysis to a local Ollama endpoint; reject remote hosts.
+- Add optional local Tesseract OCR and manual smoke tests that prompt before capturing.
+- Add tests for approval gates, temporary-file cleanup, arbitrary-file deletion protection, and remote-endpoint rejection.
+
+Still outstanding:
+- Add a visible desktop capture indicator and user-configurable permission settings.
+- Validate capture behavior on the user's Windows multi-monitor/audio desktop.
+- Add explicit confirmation before any future UI automation that changes or submits data.
 
 ### V3.5 Integrations
 
