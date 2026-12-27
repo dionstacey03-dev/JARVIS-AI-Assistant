@@ -361,3 +361,6 @@ Screen capture is one-shot and requires an explicit second command. Say `analyze
 ### Explicit memory-assisted answers
 
 JARVIS does not automatically inject saved memories into ordinary AI requests. To use relevant saved facts/preferences for one answer, type or say `ask using memory: [your question]`. JARVIS retrieves matching records with their category and source, and forces local Ollama inference for that request; if local Ollama is unavailable, it does not fall back to a cloud provider. Ordinary questions continue to use the configured provider routing without saved-memory context.
+
+
+Approved Gmail, Calendar, WhatsApp, screen-vision, and OCR operations pass through the application-owned action executor registry. Each attempt is recorded in the local SQLite action journal with sensitive fields redacted. External APIs use bounded HTTP timeouts; the orchestration layer does not abandon an in-flight irreversible request at its own thread timeout boundary.

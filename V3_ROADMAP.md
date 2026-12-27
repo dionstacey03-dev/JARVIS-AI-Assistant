@@ -71,7 +71,7 @@ Implemented in the safe orchestration foundation:
 - Add tests for allowlists, approval-before-execution, redaction, retries, cancellation, and timeouts.
 
 Still outstanding:
-- Connect desktop commands and Google/WhatsApp adapters to registered orchestrator executors.
+- Route approved Gmail, Calendar, WhatsApp, screen-vision, and OCR commands through registered application-owned executors and the local action journal.
 - Add a desktop approval/history panel so users can review pending and completed actions.
 
 ### V3.4 Desktop intelligence

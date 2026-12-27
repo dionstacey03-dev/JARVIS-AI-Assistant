@@ -11,7 +11,7 @@ from typing import Any, Callable, Mapping
 
 ACTION_LOG_FILE = Path(__file__).parent / "data" / "action_runs.sqlite3"
 MAX_ARGUMENT_LENGTH = 4000
-SENSITIVE_KEYS = ("token", "secret", "password", "authorization", "api_key", "body", "message", "recipient", "email", "to")
+SENSITIVE_KEYS = ("token", "secret", "password", "authorization", "api_key", "body", "message", "recipient", "email", "to", "subject", "summary", "start", "end", "question", "event_id")
 
 @dataclass(frozen=True)
 class PlannedAction:
@@ -40,6 +40,9 @@ SAFE_ACTIONS = {
     "open_application": PlannedAction("open_application", "Open an allow-listed desktop application", False, False),
     "get_status": PlannedAction("get_status", "Read a local assistant status value", False, True),
     "send_message": PlannedAction("send_message", "Send a message to an external recipient", True, False),
+    "send_whatsapp": PlannedAction("send_whatsapp", "Send a WhatsApp message", True, False),
+    "analyze_screen": PlannedAction("analyze_screen", "Capture and analyze the current screen locally", True, False),
+    "extract_screen_text": PlannedAction("extract_screen_text", "Capture the screen and extract text locally", True, False),
     "create_calendar_event": PlannedAction("create_calendar_event", "Create or modify a calendar event", True, False),
     "send_email": PlannedAction("send_email", "Send an email", True, False),
     "delete_data": PlannedAction("delete_data", "Delete user data", True, False),
@@ -47,6 +50,9 @@ SAFE_ACTIONS = {
 _ARGUMENTS = {
     "open_application": {"app"}, "get_status": {"scope"},
     "send_message": {"recipient", "message"},
+    "send_whatsapp": {"recipient", "message"},
+    "analyze_screen": {"question"},
+    "extract_screen_text": set(),
     "create_calendar_event": {"summary", "start", "end"},
     "send_email": {"to", "subject", "body"}, "delete_data": {"target"},
 }
@@ -157,7 +163,7 @@ class ActionJournal:
 
 def execute_action(plan: ActionPlan,
                    executors: Mapping[str, Callable[[dict[str, str], threading.Event], Any]],
-                   *, user_approved: bool = False, retries: int = 0, timeout_seconds: float = 30,
+                   *, user_approved: bool = False, retries: int = 0, timeout_seconds: float | None = 30,
                    cancellation: threading.Event | None = None, journal: ActionJournal | None = None) -> Any:
     """Run a registered executor; it must poll cancel_event before irreversible work."""
     if not isinstance(plan, ActionPlan):
@@ -169,8 +175,8 @@ def execute_action(plan: ActionPlan,
         raise ValueError("retries must be between 0 and 3")
     if retries and not plan.retry_safe:
         raise ValueError(f"{plan.name} is not safe to retry")
-    if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float)) or not 0 < timeout_seconds <= 300:
-        raise ValueError("timeout_seconds must be greater than 0 and at most 300")
+    if timeout_seconds is not None and (isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float)) or not 0 < timeout_seconds <= 300):
+        raise ValueError("timeout_seconds must be None or greater than 0 and at most 300")
     executor = executors.get(plan.name)
     if not callable(executor):
         raise RuntimeError(f"No executor is registered for {plan.name}")
@@ -188,7 +194,7 @@ def execute_action(plan: ActionPlan,
         pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="jarvis-action")
         future = pool.submit(executor, dict(plan.arguments), cancel_event)
         try:
-            result = future.result(timeout=timeout_seconds)
+            result = future.result() if timeout_seconds is None else future.result(timeout=timeout_seconds)
             if cancel_event.is_set():
                 raise ActionCancelled("Action was cancelled")
             journal.record(plan, attempt, "succeeded", result=result, started_at=started_at, finished_at=_now())
