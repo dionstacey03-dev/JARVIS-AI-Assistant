@@ -6,7 +6,7 @@ import argparse
 import time
 
 from aliases import create_alias, load_aliases, remove_alias
-from memory import forget, get_all_memories, recall, remember, save_memory
+from memory import forget, get_all_memories, recall, remember, save_memory, search_memories
 from conversation import clear_history, load_history
 
 
@@ -108,6 +108,26 @@ def handle_memory_command(command: str) -> str | None:
             if removed
             else "I do not have that memory saved."
         )
+
+    for category in ("fact", "preference", "task", "conversation_summary"):
+        prefix = f"remember {category}:"
+        if normalized.startswith(prefix):
+            definition = command.strip()[len(prefix):].strip()
+            if "=" not in definition:
+                return f"Use: remember {category}: key = value"
+            key, value = definition.split("=", 1)
+            if not key.strip() or not value.strip():
+                return "Please provide both a memory key and value."
+            remember(key.strip(), value.strip(), category=category, source="explicit_user")
+            return f"Saved {category} '{key.strip()}' locally."
+
+    if normalized.startswith("search memories for "):
+        query = command.strip()[len("search memories for "):].strip()
+        matches = search_memories(query)
+        if not matches:
+            return "I couldn't find any matching saved memories."
+        lines = [f"{item['key']} ({item['category']}): {item['value']}" for item in matches]
+        return "Matching local memories:\\n" + "\\n".join(lines)
 
     if normalized.startswith("my name is "):
         name = command.strip()[len("my name is "):].strip()
