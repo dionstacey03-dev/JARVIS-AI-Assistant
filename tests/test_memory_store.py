@@ -61,6 +61,35 @@ class SQLiteMemoryStoreTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             memory.remember("  ", 1)
 
+    def test_schema_v1_database_migrates_expiry_column(self):
+        import sqlite3
+        connection = sqlite3.connect(self.root / "memory.sqlite3")
+        connection.executescript("""
+            CREATE TABLE memory_metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+            INSERT INTO memory_metadata VALUES ('schema_version', '1');
+            INSERT INTO memory_metadata VALUES ('legacy_json_imported', '1');
+            CREATE TABLE memories (
+                key TEXT PRIMARY KEY, value_json TEXT NOT NULL,
+                category TEXT NOT NULL DEFAULT 'general', source TEXT NOT NULL DEFAULT 'explicit',
+                created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+            );
+        """)
+        connection.commit()
+        connection.close()
+        memory.remember("after_migration", "works")
+        record = memory.get_memory_records()[0]
+        self.assertIn("expires_at", record)
+
+    def test_expired_memory_is_removed_on_read(self):
+        memory.remember("temporary", "short lived", expires_at="2000-01-01T00:00:00+00:00")
+        self.assertIsNone(memory.recall("temporary"))
+
+    def test_expiry_configuration_is_validated(self):
+        with self.assertRaises(ValueError):
+            memory.remember("bad_ttl", "value", expires_in_days=0)
+        with self.assertRaises(ValueError):
+            memory.remember("bad_date", "value", expires_at="not-a-date")
+
     def test_delete_reports_existence_and_save_memory_replaces_store(self):
         memory.remember("a", 1)
         memory.remember("b", 2)

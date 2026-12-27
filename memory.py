@@ -8,12 +8,12 @@ from __future__ import annotations
 import json
 import sqlite3
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 MEMORY_FILE = Path(__file__).parent / "data" / "memory.json"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 CATEGORIES = {"fact", "preference", "task", "conversation_summary", "general"}
 
 
@@ -63,12 +63,17 @@ def _ensure_schema(connection: sqlite3.Connection) -> None:
             category TEXT NOT NULL DEFAULT 'general',
             source TEXT NOT NULL DEFAULT 'explicit',
             created_at TEXT NOT NULL,
-            updated_at TEXT NOT NULL
+            updated_at TEXT NOT NULL,
+            expires_at TEXT
         );
         CREATE INDEX IF NOT EXISTS idx_memories_category ON memories(category);
         CREATE INDEX IF NOT EXISTS idx_memories_updated ON memories(updated_at);
         """
     )
+    columns = {row["name"] for row in connection.execute("PRAGMA table_info(memories)")}
+    if "expires_at" not in columns:
+        connection.execute("ALTER TABLE memories ADD COLUMN expires_at TEXT")
+
     row = connection.execute(
         "SELECT value FROM memory_metadata WHERE key = 'schema_version'"
     ).fetchone()
@@ -79,6 +84,11 @@ def _ensure_schema(connection: sqlite3.Connection) -> None:
         )
     elif int(row["value"]) > SCHEMA_VERSION:
         raise RuntimeError("JARVIS memory database was created by a newer version.")
+    elif int(row["value"]) < SCHEMA_VERSION:
+        connection.execute(
+            "UPDATE memory_metadata SET value = ? WHERE key = 'schema_version'",
+            (str(SCHEMA_VERSION),),
+        )
 
     migrated = connection.execute(
         "SELECT value FROM memory_metadata WHERE key = 'legacy_json_imported'"
@@ -106,9 +116,25 @@ def _ensure_schema(connection: sqlite3.Connection) -> None:
     connection.commit()
 
 
+def _purge_expired(connection: sqlite3.Connection, now: str | None = None) -> int:
+    cutoff = now or _now()
+    cursor = connection.execute(
+        "DELETE FROM memories WHERE expires_at IS NOT NULL AND expires_at <= ?",
+        (cutoff,),
+    )
+    return cursor.rowcount
+
+
+def purge_expired_memories(now: str | None = None) -> int:
+    """Remove memories whose explicitly configured expiry has passed."""
+    with _database() as connection:
+        return _purge_expired(connection, now)
+
+
 def load_memory() -> dict[str, Any]:
     """Return the backwards-compatible key/value view of all saved memories."""
     with _database() as connection:
+        _purge_expired(connection)
         rows = connection.execute("SELECT key, value_json FROM memories ORDER BY key").fetchall()
         return {row["key"]: json.loads(row["value_json"]) for row in rows}
 
@@ -131,33 +157,53 @@ def save_memory(memory: dict[str, Any]) -> None:
             )
 
 
-def remember(key: str, value: Any, category: str = "fact", source: str = "explicit") -> None:
-    """Create or update a memory with category and provenance metadata."""
+def remember(
+    key: str, value: Any, category: str = "fact", source: str = "explicit",
+    *, expires_in_days: int | float | None = None, expires_at: str | None = None,
+) -> None:
+    """Create or update a memory with category, provenance, and optional expiry."""
     if not isinstance(key, str) or not key.strip():
         raise ValueError("Memory key cannot be empty")
     if category not in CATEGORIES:
         raise ValueError(f"category must be one of: {', '.join(sorted(CATEGORIES))}")
     if not isinstance(source, str) or not source.strip():
         raise ValueError("Memory source cannot be empty")
+    if expires_in_days is not None and expires_at is not None:
+        raise ValueError("Choose expires_in_days or expires_at, not both")
+    if expires_in_days is not None:
+        if isinstance(expires_in_days, bool) or not isinstance(expires_in_days, (int, float)) or expires_in_days <= 0 or expires_in_days > 3650:
+            raise ValueError("expires_in_days must be greater than 0 and no more than 3650")
+        expires_at = (datetime.now(timezone.utc) + timedelta(days=expires_in_days)).isoformat()
+    if expires_at is not None:
+        try:
+            parsed_expiry = datetime.fromisoformat(expires_at)
+        except (TypeError, ValueError) as error:
+            raise ValueError("expires_at must be a valid ISO 8601 timestamp") from error
+        if parsed_expiry.tzinfo is None:
+            parsed_expiry = parsed_expiry.replace(tzinfo=timezone.utc)
+        expires_at = parsed_expiry.astimezone(timezone.utc).isoformat()
+
     encoded = json.dumps(value, ensure_ascii=False)
     timestamp = _now()
     with _database() as connection:
         connection.execute(
             """INSERT INTO memories
-               (key, value_json, category, source, created_at, updated_at)
-               VALUES (?, ?, ?, ?, ?, ?)
+               (key, value_json, category, source, created_at, updated_at, expires_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(key) DO UPDATE SET
                  value_json=excluded.value_json,
                  category=excluded.category,
                  source=excluded.source,
-                 updated_at=excluded.updated_at""",
-            (key, encoded, category, source, timestamp, timestamp),
+                 updated_at=excluded.updated_at,
+                 expires_at=excluded.expires_at""",
+            (key, encoded, category, source, timestamp, timestamp, expires_at),
         )
 
 
 def recall(key: str) -> Any | None:
     """Retrieve one memory value by key."""
     with _database() as connection:
+        _purge_expired(connection)
         row = connection.execute(
             "SELECT value_json FROM memories WHERE key = ?", (key,)
         ).fetchone()
@@ -179,6 +225,7 @@ def get_all_memories() -> dict[str, Any]:
 def get_memory_records(category: str | None = None) -> list[dict[str, Any]]:
     """Return structured records, optionally filtered by category."""
     with _database() as connection:
+        _purge_expired(connection)
         if category is None:
             rows = connection.execute(
                 "SELECT * FROM memories ORDER BY updated_at DESC, key"
@@ -193,7 +240,8 @@ def get_memory_records(category: str | None = None) -> list[dict[str, Any]]:
         return [
             {"key": row["key"], "value": json.loads(row["value_json"]),
              "category": row["category"], "source": row["source"],
-             "created_at": row["created_at"], "updated_at": row["updated_at"]}
+             "created_at": row["created_at"], "updated_at": row["updated_at"],
+             "expires_at": row["expires_at"]}
             for row in rows
         ]
 
@@ -240,6 +288,7 @@ def import_memory(source: str | Path) -> int:
             continue
         remember(record["key"], record.get("value"),
                  category=record.get("category", "general"),
-                 source=record.get("source", "import"))
+                 source=record.get("source", "import"),
+                 expires_at=record.get("expires_at"))
         imported += 1
     return imported
