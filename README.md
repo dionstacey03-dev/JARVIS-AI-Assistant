@@ -157,7 +157,7 @@ The Audio diagnostics panel identifies the selected recognition provider and whe
 
 ## Privacy and limitations
 
-- Explicit memories are stored locally in `data/memory.json`; this folder is excluded from Git.
+- Memories are stored locally in SQLite at `data/memory.sqlite3`; the legacy `data/memory.json` file is imported once on first access. The entire `data/` folder is excluded from Git.
 - Speech recognition defaults to Google's online service. With `JARVIS_STT_PROVIDER=vosk` and a local model, wake-word and command transcription run locally; audio is not sent to Google.
 - Edge TTS sends response text to Microsoft's online speech service, including when Vosk recognition is selected.
 - Ollama language and vision inference run locally after the models are downloaded.
@@ -305,3 +305,20 @@ Ask **"Top CPU processes"** to see the three processes using the most CPU during
 a brief local sampling window. JARVIS reads process names and CPU usage only;
 it does not terminate, pause, or change processes. Some protected processes may
 be omitted if Windows denies access.
+
+
+## Structured SQLite memory (V3.2 foundation)
+
+JARVIS keeps memory on this computer in `data/memory.sqlite3`. Existing `data/memory.json` values are imported once, without deleting or rewriting the original JSON file. The store keeps a category, source/provenance, and timestamps for each entry. Supported categories are `fact`, `preference`, `task`, and `conversation_summary` (plus `general` for legacy entries).
+
+Examples:
+
+```text
+Remember preference: favorite_editor = Visual Studio Code
+Remember task: next_project = Finish JARVIS V3
+Remember fact: preferred_language = Python
+Search memories for editor
+Show my memories
+```
+
+Memory backups can be created and restored by the local Python API: `memory.export_memory(path)` and `memory.import_memory(path)`. Exports are versioned JSON and retain category and provenance. Memory search runs locally and does not send saved data to an AI provider. The existing explicit confirmation remains required before deleting every saved memory.

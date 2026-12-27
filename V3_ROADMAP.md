@@ -40,10 +40,19 @@ Still outstanding:
 - Edge TTS remains online even when Vosk transcription is local.
 
 ### V3.2 Memory and retrieval
-- Introduce a SQLite-backed store with schema migrations and export/import.
-- Separate user facts, preferences, tasks, and conversation summaries.
-- Add searchable retrieval, memory provenance, edit/delete controls, and retention limits.
-- Keep JSON memory import compatible.
+
+Implemented in the SQLite memory foundation:
+- Add a versioned SQLite schema with metadata and indexes; use transaction-scoped connections.
+- Import the existing JSON memory file once on first access while keeping the original file untouched.
+- Store category, source/provenance, and creation/update timestamps for each memory.
+- Preserve the existing key/value API and explicit-confirmation delete-all flow.
+- Add local case-insensitive search plus versioned JSON export/import (including legacy JSON imports).
+- Add explicit category commands: `remember preference: key = value`, `remember task: key = value`, `remember fact: key = value`, and `remember conversation_summary: key = value`.
+
+Still outstanding for V3.2:
+- Add retention/expiry policies and user-facing edit/delete-by-key controls in the desktop UI.
+- Add stronger import validation and a dedicated migration/backup recovery test matrix.
+- Add structured memory retrieval to AI context only under explicit user control and with provenance-aware filtering.
 
 ### V3.3 Agent orchestration
 - Standardize tool contracts and typed action plans.
