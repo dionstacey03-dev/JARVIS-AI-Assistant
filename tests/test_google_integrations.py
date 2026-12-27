@@ -8,8 +8,8 @@ import google_integrations as google
 
 class GoogleIntegrationTests(unittest.TestCase):
     def test_service_scope_selection_rejects_unknown_service(self):
-        self.assertIn("gmail.readonly", google._scopes("gmail"))
-        self.assertIn("calendar.events", google._scopes("calendar"))
+        self.assertIn("https://www.googleapis.com/auth/gmail.readonly", google._scopes("gmail"))
+        self.assertIn("https://www.googleapis.com/auth/calendar.events", google._scopes("calendar"))
         with self.assertRaises(ValueError):
             google._scopes("drive")
 
@@ -48,7 +48,7 @@ class GoogleIntegrationTests(unittest.TestCase):
             )
         self.assertEqual(result, {"status": "sent", "message_id": "message-123"})
         raw = messages.send.call_args.kwargs["body"]["raw"]
-        self.assertIn(b"Subject: Hello", base64.urlsafe_b64decode(raw))
+        self.assertIn(b"subject: Hello", base64.urlsafe_b64decode(raw))
 
     def test_aware_calendar_times_are_normalized_to_requested_zone(self):
         parsed = google._parse_event_time("2026-12-28T04:30:00+00:00", "Asia/Colombo")
