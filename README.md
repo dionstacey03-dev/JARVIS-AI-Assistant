@@ -354,3 +354,8 @@ This is a local desktop integration. Google credentials and message/calendar dat
 ## Safe action orchestration (V3.3 foundation)
 
 The `orchestrator.py` module provides typed, allow-listed action plans and a local SQLite execution journal at `data/action_runs.sqlite3`. Sensitive arguments and results are redacted before logging. External or destructive actions require explicit approval. Retries are disabled unless an action is explicitly marked retry-safe. Timeouts use cooperative cancellation: registered executors must poll the supplied cancellation event before irreversible work. The module does not execute arbitrary model-generated shell commands. Desktop/Google/WhatsApp command wiring and a visual approval/history panel remain follow-up integration work.
+
+
+## Screen intelligence and OCR (V3.4)
+
+Screen capture is one-shot and requires an explicit second command. Say `analyze my screen`, review the prompt, then say `confirm screen analysis`; or say `read my screen` followed by `confirm screen OCR`. Any unrelated next command expires the approval, and `cancel` discards it. Captures are written to a unique temporary file and deleted after processing. Vision is restricted to a local Ollama endpoint; remote `OLLAMA_HOST` values are rejected. OCR runs locally with the optional `requirements-vision.txt` package plus the separately installed Tesseract engine. No persistent screen-capture permission is stored.

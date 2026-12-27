@@ -207,6 +207,16 @@ def handle_google_command(command: str) -> str | None:
                 pending["to"], pending["subject"], pending["body"], user_approved=True
             )
             return f"Email sent. Message ID: {result.get('message_id', 'unknown')}."
+        if pending["kind"] == "screen_analysis" and normalized == "confirm screen analysis":
+            from vision import capture_and_analyze_screen
+            return capture_and_analyze_screen(
+                "Describe the visible application, main content, and relevant on-screen text.",
+                user_approved=True,
+            )
+        if pending["kind"] == "screen_ocr" and normalized == "confirm screen ocr":
+            from ocr import capture_and_ocr_screen
+            return capture_and_ocr_screen(user_approved=True)
+
         if pending["kind"] == "send_whatsapp" and normalized == "confirm send whatsapp":
             from integrations import send_whatsapp_message
             result = send_whatsapp_message(
@@ -223,8 +233,8 @@ def handle_google_command(command: str) -> str | None:
             return f"Calendar event created. Event ID: {result.get('event_id', 'unknown')}."
         # Any other next command expires the pending approval before normal routing.
 
-    if normalized in {"confirm send email", "confirm create calendar event", "confirm send whatsapp"}:
-        return "There is no matching Google action awaiting approval."
+    if normalized in {"confirm send email", "confirm create calendar event", "confirm send whatsapp", "confirm screen analysis", "confirm screen ocr"}:
+        return "There is no matching action awaiting approval."
 
     if normalized in {"connect gmail", "connect google mail"}:
         from google_integrations import connect_google
@@ -271,6 +281,22 @@ def handle_google_command(command: str) -> str | None:
             return "No upcoming calendar events were found for the next seven days."
         lines = [f"{item.get('start', '')} — {item.get('summary') or '(no title)'}" for item in events]
         return "Upcoming calendar events (next seven days):\n" + "\n".join(lines)
+
+    if normalized in {"analyze my screen", "analyze screen", "what is on my screen"}:
+        _pending_google_action = {"kind": "screen_analysis"}
+        return (
+            "I can capture your current screen once and analyze it using your local Ollama model. "
+            "The screenshot is temporary and deleted after analysis. Nothing has been captured. "
+            "To approve this capture, say 'confirm screen analysis'. Say 'cancel' to discard."
+        )
+
+    if normalized in {"read my screen", "extract text from my screen", "ocr my screen"}:
+        _pending_google_action = {"kind": "screen_ocr"}
+        return (
+            "I can capture your current screen once and extract text locally with Tesseract OCR. "
+            "The screenshot is temporary and deleted afterward. Nothing has been captured. "
+            "To approve this capture, say 'confirm screen OCR'. Say 'cancel' to discard."
+        )
 
     whatsapp_match = re.fullmatch(
         r"send whatsapp to (\+?\d{8,15}) message (.+)", command.strip(), flags=re.IGNORECASE
