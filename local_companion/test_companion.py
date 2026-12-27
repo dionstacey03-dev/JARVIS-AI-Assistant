@@ -35,6 +35,9 @@ class CompanionSecurityTests(unittest.TestCase):
         with patch.object(companion, "TOKEN", secret):
             companion.require_token("Bearer " + secret)
 
+    def test_production_dashboard_origin_is_allowlisted_by_default(self):
+        self.assertIn("https://jarvis-dashboard-three-xi.vercel.app", companion.DEFAULT_DASHBOARD_ORIGINS)
+
     def test_action_history_requires_companion_token(self):
         with patch.object(companion, "TOKEN", ""):
             with self.assertRaises(HTTPException) as raised:

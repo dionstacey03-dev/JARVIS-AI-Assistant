@@ -34,11 +34,15 @@ def validate_ollama_base_url(value: str) -> str:
 
 OLLAMA_BASE_URL = validate_ollama_base_url(os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434"))
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3:latest")
+DEFAULT_DASHBOARD_ORIGINS = (
+    "https://jarvis-dashboard-three-xi.vercel.app",
+    "https://jarvis-dashboard-dionstacey03-9459.vercel.app",
+)
 ALLOWED_ORIGINS = [
     value.strip()
     for value in os.getenv(
         "JARVIS_DASHBOARD_ORIGINS",
-        "https://jarvis-dashboard-dionstacey03-9459.vercel.app",
+        ",".join(DEFAULT_DASHBOARD_ORIGINS),
     ).split(",")
     if value.strip()
 ]
