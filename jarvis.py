@@ -127,7 +127,7 @@ def handle_memory_command(command: str) -> str | None:
         if not matches:
             return "I couldn't find any matching saved memories."
         lines = [f"{item['key']} ({item['category']}): {item['value']}" for item in matches]
-        return "Matching local memories:\\n" + "\\n".join(lines)
+        return "Matching local memories:\n" + "\n".join(lines)
 
     if normalized.startswith("my name is "):
         name = command.strip()[len("my name is "):].strip()

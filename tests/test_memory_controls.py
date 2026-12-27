@@ -13,6 +13,21 @@ class MemoryControlTests(unittest.TestCase):
     def tearDown(self):
         jarvis._pending_clear_memories = False
 
+    def test_category_memory_command_records_explicit_preference(self):
+        with patch.object(jarvis, "remember") as remember:
+            response = jarvis.handle_memory_command("remember preference: favorite_editor = VS Code")
+        remember.assert_called_once_with(
+            "favorite_editor", "VS Code", category="preference", source="explicit_user"
+        )
+        self.assertIn("preference", response)
+
+    def test_search_memory_command_formats_local_results(self):
+        with patch.object(jarvis, "search_memories", return_value=[
+            {"key": "favorite_editor", "category": "preference", "value": "VS Code"}
+        ]):
+            response = jarvis.handle_memory_command("search memories for editor")
+        self.assertIn("favorite_editor (preference): VS Code", response)
+
     def test_list_memories_shows_saved_items(self):
         with patch.object(jarvis, "get_all_memories", return_value={"name": "A", "last_memory": "B"}):
             response = jarvis.handle_memory_command("show my memories")
