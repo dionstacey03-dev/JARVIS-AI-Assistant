@@ -72,7 +72,8 @@ Implemented in the safe orchestration foundation:
 
 Still outstanding:
 - Route approved Gmail, Calendar, WhatsApp, screen-vision, and OCR commands through registered application-owned executors and the local action journal.
-- Add a desktop approval/history panel so users can review pending and completed actions.
+- Add an authenticated, loopback-only read endpoint and dashboard Activity panel for the redacted action history.
+- Add a richer approval queue and cancellation controls in the desktop UI; the current dashboard Activity panel is read-only.
 
 ### V3.4 Desktop intelligence
 

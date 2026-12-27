@@ -364,3 +364,6 @@ JARVIS does not automatically inject saved memories into ordinary AI requests. T
 
 
 Approved Gmail, Calendar, WhatsApp, screen-vision, and OCR operations pass through the application-owned action executor registry. Each attempt is recorded in the local SQLite action journal with sensitive fields redacted. External APIs use bounded HTTP timeouts; the orchestration layer does not abandon an in-flight irreversible request at its own thread timeout boundary.
+
+
+The dashboard's **Activity** section reads recent action records directly from the authenticated loopback companion. It never reads the hosted backend or exposes the journal to cloud services; sensitive values are redacted before the local SQLite write.

@@ -49,3 +49,8 @@ In the dashboard Assistant page, choose **Hybrid (cloud first)** or **Local only
 - If the browser blocks local requests, confirm the exact dashboard origin is listed in `JARVIS_DASHBOARD_ORIGINS`, restart the companion and reload the page.
 - If Ollama is unavailable, start Ollama and confirm `ollama list` includes the configured model.
 - Never solve connectivity issues by binding the companion to `0.0.0.0`, disabling token checks, or exposing port 8765 publicly.
+
+
+### Local action history
+
+The authenticated `GET /api/actions/history?limit=50` endpoint reads the desktop app's `data/action_runs.sqlite3` journal in read-only mode. It is loopback-only, requires the same 32+ character bearer token as chat, and returns only the redacted fields already stored by the action journal. Set `JARVIS_ACTION_LOG_FILE` only if your desktop app stores the journal somewhere other than the repository's `data` folder.

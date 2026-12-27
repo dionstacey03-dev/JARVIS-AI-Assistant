@@ -6,6 +6,10 @@ Never bind this service to 0.0.0.0 or expose it through a tunnel.
 import hmac
 import os
 import ipaddress
+import json
+import sqlite3
+from contextlib import closing
+from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
@@ -18,6 +22,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 TOKEN = os.getenv("JARVIS_COMPANION_TOKEN", "")
+_DEFAULT_ACTION_LOG = Path(__file__).resolve().parents[1] / "data" / "action_runs.sqlite3"
+ACTION_LOG_PATH = Path(os.getenv("JARVIS_ACTION_LOG_FILE", str(_DEFAULT_ACTION_LOG))).expanduser().resolve()
 def validate_ollama_base_url(value: str) -> str:
     """Accept only HTTP endpoints on the local loopback interface."""
     parsed = urlsplit(value.strip().rstrip("/"))
@@ -34,11 +40,17 @@ def validate_ollama_base_url(value: str) -> str:
 
 OLLAMA_BASE_URL = validate_ollama_base_url(os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434"))
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3:latest")
+DEFAULT_DASHBOARD_ORIGINS = (
+    "https://jarvis-dashboard-three-xi.vercel.app",
+    "https://jarvis-dashboard-dionstacey03-9459.vercel.app",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+)
 ALLOWED_ORIGINS = [
     value.strip()
     for value in os.getenv(
         "JARVIS_DASHBOARD_ORIGINS",
-        "https://jarvis-dashboard-dionstacey03-9459.vercel.app",
+        ",".join(DEFAULT_DASHBOARD_ORIGINS),
     ).split(",")
     if value.strip()
 ]
@@ -86,6 +98,60 @@ def require_token(authorization: str | None):
 @app.get("/api/health")
 async def health():
     return {"status": "ok", "service": "jarvis-local-companion", "model": OLLAMA_MODEL}
+
+_SENSITIVE_HISTORY_KEYS = (
+    "token", "secret", "password", "authorization", "api_key", "body",
+    "message", "recipient", "email", "to", "subject", "summary",
+    "start", "end", "question", "event_id",
+)
+
+
+def _redact_history_value(value):
+    if isinstance(value, dict):
+        return {
+            key: "[REDACTED]" if any(part in str(key).casefold() for part in _SENSITIVE_HISTORY_KEYS)
+            else _redact_history_value(item)
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [_redact_history_value(item) for item in value]
+    return value
+
+
+def read_action_history(limit: int = 50) -> list[dict]:
+    """Read the local redacted action journal without creating or modifying it."""
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 100")
+    if not ACTION_LOG_PATH.is_file():
+        return []
+    try:
+        with closing(sqlite3.connect(f"file:{ACTION_LOG_PATH.as_posix()}?mode=ro", uri=True, timeout=3)) as connection:
+            connection.row_factory = sqlite3.Row
+            rows = connection.execute(
+                "SELECT action_id, attempt, name, status, arguments_json, result_json, error, started_at, finished_at "
+                "FROM action_runs ORDER BY started_at DESC, attempt DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return [{
+            "action_id": row["action_id"],
+            "attempt": row["attempt"],
+            "name": row["name"],
+            "status": row["status"],
+            "arguments": _redact_history_value(json.loads(row["arguments_json"])),
+            "result": _redact_history_value(json.loads(row["result_json"])) if row["result_json"] else None,
+            "error": "Execution failed" if row["error"] else None,
+            "started_at": row["started_at"],
+            "finished_at": row["finished_at"],
+        } for row in rows]
+    except (sqlite3.Error, json.JSONDecodeError):
+        raise HTTPException(status_code=500, detail="Local action history is unavailable.")
+
+
+@app.get("/api/actions/history")
+async def action_history(limit: int = 50, authorization: str | None = Header(default=None)):
+    require_token(authorization)
+    return {"actions": read_action_history(limit)}
+
 
 @app.post("/api/chat")
 async def chat(payload: ChatRequest, authorization: str | None = Header(default=None)):
