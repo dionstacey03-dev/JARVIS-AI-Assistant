@@ -28,6 +28,26 @@ class MemoryControlTests(unittest.TestCase):
             response = jarvis.handle_memory_command("search memories for editor")
         self.assertIn("favorite_editor (preference): VS Code", response)
 
+    def test_forget_memory_command_deletes_by_key(self):
+        with patch.object(jarvis, "forget", return_value=True) as forget:
+            response = jarvis.handle_memory_command("forget memory favorite_editor")
+        forget.assert_called_once_with("favorite_editor")
+        self.assertIn("Deleted memory", response)
+
+    def test_edit_memory_preserves_category_and_expiry(self):
+        record = {
+            "key": "favorite_editor", "category": "preference",
+            "expires_at": "2030-01-01T00:00:00+00:00"
+        }
+        with patch.object(jarvis, "get_memory_records", return_value=[record]):
+            with patch.object(jarvis, "remember") as remember:
+                response = jarvis.handle_memory_command("edit memory favorite_editor = VS Code")
+        remember.assert_called_once_with(
+            "favorite_editor", "VS Code", category="preference",
+            source="explicit_user", expires_at=record["expires_at"]
+        )
+        self.assertIn("Updated memory", response)
+
     def test_list_memories_shows_saved_items(self):
         with patch.object(jarvis, "get_all_memories", return_value={"name": "A", "last_memory": "B"}):
             response = jarvis.handle_memory_command("show my memories")
