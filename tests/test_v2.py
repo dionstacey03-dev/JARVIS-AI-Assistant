@@ -82,6 +82,14 @@ class WhatsAppPayloadTests(unittest.TestCase):
         payload = json.loads(urlopen.call_args.args[0].data.decode("utf-8"))
         self.assertEqual(payload["to"], "94771234567")
 
+    def test_whatsapp_rejects_non_numeric_phone_input(self):
+        with patch.dict(os.environ, {
+            "WHATSAPP_ACCESS_TOKEN": "test-token",
+            "WHATSAPP_PHONE_NUMBER_ID": "123456789",
+        }, clear=True):
+            with self.assertRaises(ValueError):
+                integrations.send_whatsapp_message("abc94771234567", "Hello", user_approved=True)
+
     def test_whatsapp_rejects_invalid_phone_number(self):
         with patch.dict(os.environ, {
             "WHATSAPP_ACCESS_TOKEN": "test-token",
