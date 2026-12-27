@@ -349,3 +349,8 @@ This is a local desktop integration. Google credentials and message/calendar dat
 
 
 - `send whatsapp to +94771234567 message Message text` previews the exact WhatsApp message. It sends only after the next command is `confirm send whatsapp`; `cancel` discards it. Configure `WHATSAPP_ACCESS_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` locally first.
+
+
+## Safe action orchestration (V3.3 foundation)
+
+The `orchestrator.py` module provides typed, allow-listed action plans and a local SQLite execution journal at `data/action_runs.sqlite3`. Sensitive arguments and results are redacted before logging. External or destructive actions require explicit approval. Retries are disabled unless an action is explicitly marked retry-safe. Timeouts use cooperative cancellation: registered executors must poll the supplied cancellation event before irreversible work. The module does not execute arbitrary model-generated shell commands. Desktop/Google/WhatsApp command wiring and a visual approval/history panel remain follow-up integration work.

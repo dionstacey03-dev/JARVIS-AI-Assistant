@@ -57,10 +57,19 @@ Still outstanding for V3.2:
 - Add structured memory retrieval to AI context only under explicit user control and with provenance-aware filtering.
 
 ### V3.3 Agent orchestration
-- Standardize tool contracts and typed action plans.
-- Separate planning, user approval, and execution.
-- Add execution logs, retries, cancellation, and timeouts.
-- Restrict tools by allowlist and least privilege.
+
+Implemented in the safe orchestration foundation:
+- Add typed action plans with exact per-action argument allowlists.
+- Keep the executor registry application-owned; arbitrary model-generated shell/code is not supported.
+- Add explicit approval gates before sensitive actions.
+- Add a local SQLite execution journal with sensitive argument/result redaction.
+- Add bounded retries only for explicitly retry-safe actions.
+- Add cooperative cancellation and bounded execution timeouts; executors must poll the supplied cancellation event.
+- Add tests for allowlists, approval-before-execution, redaction, retries, cancellation, and timeouts.
+
+Still outstanding:
+- Connect desktop commands and Google/WhatsApp adapters to registered orchestrator executors.
+- Add a desktop approval/history panel so users can review pending and completed actions.
 
 ### V3.4 Desktop intelligence
 - Add explicit permission controls for screenshots, OCR, and application context.
