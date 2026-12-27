@@ -50,11 +50,13 @@ Implemented in the SQLite memory foundation:
 - Add explicit category commands: `remember preference: key = value`, `remember task: key = value`, `remember fact: key = value`, and `remember conversation_summary: key = value`.
 
 Still outstanding for V3.2:
+- Add stronger import validation and a dedicated backup recovery test matrix.
+- Add structured memory retrieval to AI context only under explicit user control and with provenance-aware filtering.
+
+Also implemented after the initial SQLite foundation:
 - Add optional per-entry expiry and automatic local purge on read.
 - Add voice/desktop edit-by-key and delete-by-key commands.
-- Add a schema-v1-to-v2 migration test and expiry validation tests.
-- Stronger import validation and a dedicated backup recovery test matrix remain outstanding.
-- Add structured memory retrieval to AI context only under explicit user control and with provenance-aware filtering.
+- Add schema-v1-to-v2 migration and expiry validation tests.
 
 ### V3.3 Agent orchestration
 
