@@ -209,10 +209,7 @@ rejected; there is no arbitrary shell execution tool exposed by the planner.
 
 - WhatsApp: configure `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, and optionally
   `WHATSAPP_API_VERSION`. Sending requires `user_approved=True` at the call site.
-- Gmail and Google Calendar: set `GOOGLE_OAUTH_CLIENT_ID` and
-  `GOOGLE_OAUTH_CLIENT_SECRET` to indicate OAuth app configuration. This release does
-  not yet perform OAuth login or access Gmail/Calendar data; a consent-based OAuth
-  adapter remains a follow-up integration task.
+- Gmail and Google Calendar: install `requirements-google.txt`, configure a Google Cloud OAuth Desktop client using `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET`, then use the local OAuth helpers in `google_integrations.py`. Gmail message snippets and Calendar events are read through user-consented scopes; sending email and creating events require explicit approval.
 - No secrets belong in source files or committed configuration.
 
 ### System metrics
@@ -327,3 +324,15 @@ Memory backups can be created and restored by the local Python API: `memory.expo
 
 
 Memory entries may be assigned an expiry through the local Python API using `remember(..., expires_in_days=30)`. Entries without an explicit expiry are retained until the user deletes them. Expired entries are purged when memory is read. Use `edit memory key = new value` and `forget memory key` for direct desktop/voice management.
+
+
+## Gmail and Google Calendar (optional local OAuth)
+
+1. Create an OAuth Client ID of type **Desktop app** in Google Cloud Console and enable the Gmail API and Google Calendar API.
+2. Install the optional packages with `pip install -r requirements-google.txt`.
+3. Set `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` in your private local environment. Never commit these values or paste them into chat.
+4. From a local Python session, run `google_integrations.connect_google("gmail")` and/or `google_integrations.connect_google("calendar")`. A browser consent window opens; Google tokens are stored using the operating system credential vault through keyring. If a secure vault is unavailable, JARVIS refuses to store tokens.
+5. Use `list_gmail_messages()` and `list_calendar_events(start, end)` to read summaries. Use `send_gmail_message(..., user_approved=True)` or `create_calendar_event(..., user_approved=True)` only after reviewing and approving the exact recipient/content or event details.
+6. Use `disconnect_google("gmail")` or `disconnect_google("calendar")` to revoke and remove saved credentials.
+
+This is a local desktop integration. Google credentials and message/calendar data are not sent to the hosted JARVIS API. Real account authorization and end-to-end validation still require your Google OAuth client and consent.

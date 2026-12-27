@@ -21,6 +21,25 @@ def integration_status() -> dict[str, str]:
 def _ollama_available_hint() -> bool:
     return bool(os.getenv("OLLAMA_MODEL") or os.getenv("JARVIS_MODEL"))
 
+def google_integration_status() -> dict[str, str]:
+    """Return saved OAuth state without reading or exposing credential values."""
+    try:
+        from google_integrations import google_service_status
+        return google_service_status()
+    except Exception:
+        return {"gmail": "not connected", "calendar": "not connected"}
+
+
+def send_gmail_message(to: str, subject: str, body: str, *, user_approved: bool = False) -> dict[str, str]:
+    from google_integrations import send_gmail_message as send
+    return send(to, subject, body, user_approved=user_approved)
+
+
+def create_calendar_event(summary: str, start: str, end: str, *, user_approved: bool = False, **kwargs) -> dict[str, str]:
+    from google_integrations import create_calendar_event as create
+    return create(summary, start, end, user_approved=user_approved, **kwargs)
+
+
 def send_whatsapp_message(to: str, message: str, *, user_approved: bool = False) -> dict[str, str]:
     """Send via Meta WhatsApp Cloud API only after explicit approval."""
     if not user_approved:
