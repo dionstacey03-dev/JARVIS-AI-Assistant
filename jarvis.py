@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import re
 import time
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from aliases import create_alias, load_aliases, remove_alias
 from memory import forget, get_all_memories, get_memory_records, recall, remember, save_memory, search_memories
@@ -185,6 +188,121 @@ def handle_memory_command(command: str) -> str | None:
     return None
 
 
+_pending_google_action: dict | None = None
+
+
+def handle_google_command(command: str) -> str | None:
+    """Handle local Google account commands with one-turn, exact-detail approvals."""
+    global _pending_google_action
+    normalized = command.casefold().strip()
+
+    if _pending_google_action is not None:
+        pending = _pending_google_action
+        _pending_google_action = None
+        if normalized == "cancel":
+            return "The pending Google action was cancelled."
+        if pending["kind"] == "send_email" and normalized == "confirm send email":
+            from integrations import send_gmail_message
+            result = send_gmail_message(
+                pending["to"], pending["subject"], pending["body"], user_approved=True
+            )
+            return f"Email sent. Message ID: {result.get('message_id', 'unknown')}."
+        if pending["kind"] == "create_event" and normalized == "confirm create calendar event":
+            from integrations import create_calendar_event
+            result = create_calendar_event(
+                pending["summary"], pending["start"], pending["end"],
+                time_zone="Asia/Colombo", user_approved=True,
+            )
+            return f"Calendar event created. Event ID: {result.get('event_id', 'unknown')}."
+        # Any other next command expires the pending approval before normal routing.
+
+    if normalized in {"confirm send email", "confirm create calendar event"}:
+        return "There is no matching Google action awaiting approval."
+
+    if normalized in {"connect gmail", "connect google mail"}:
+        from google_integrations import connect_google
+        return connect_google("gmail")
+
+    if normalized in {"connect calendar", "connect google calendar"}:
+        from google_integrations import connect_google
+        return connect_google("calendar")
+
+    if normalized in {"disconnect gmail", "disconnect google mail"}:
+        from google_integrations import disconnect_google
+        return "Gmail authorization removed." if disconnect_google("gmail") else "Gmail is not connected."
+
+    if normalized in {"disconnect calendar", "disconnect google calendar"}:
+        from google_integrations import disconnect_google
+        return "Calendar authorization removed." if disconnect_google("calendar") else "Calendar is not connected."
+
+    if normalized in {"google status", "gmail status", "calendar status", "show google integration status"}:
+        from integrations import integration_status
+        status = integration_status()
+        if normalized == "gmail status":
+            return f"Gmail: {status['gmail']}."
+        if normalized == "calendar status":
+            return f"Google Calendar: {status['calendar']}."
+        return f"Gmail: {status['gmail']}. Google Calendar: {status['calendar']}."
+
+    if normalized in {"check email", "check my email", "show recent emails", "list recent emails"}:
+        from google_integrations import list_gmail_messages
+        messages = list_gmail_messages(max_results=10)
+        if not messages:
+            return "No Gmail messages were found."
+        lines = [
+            f"{item.get('subject') or '(no subject)'} — {item.get('from') or 'unknown sender'}: {item.get('snippet', '')}"
+            for item in messages
+        ]
+        return "Recent Gmail messages (snippets only):\n" + "\n".join(lines)
+
+    if normalized in {"upcoming calendar events", "show my calendar", "check my calendar"}:
+        from google_integrations import list_calendar_events
+        start = datetime.now(ZoneInfo("Asia/Colombo"))
+        end = start + timedelta(days=7)
+        events = list_calendar_events(start.isoformat(), end.isoformat(), time_zone="Asia/Colombo")
+        if not events:
+            return "No upcoming calendar events were found for the next seven days."
+        lines = [f"{item.get('start', '')} — {item.get('summary') or '(no title)'}" for item in events]
+        return "Upcoming calendar events (next seven days):\n" + "\n".join(lines)
+
+    email_match = re.fullmatch(
+        r"send email to (\S+) subject (.+?) body (.+)", command.strip(), flags=re.IGNORECASE
+    )
+    if email_match:
+        recipient, subject, body = (part.strip() for part in email_match.groups())
+        if not recipient or not subject or not body:
+            return "Use: send email to address@example.com subject Subject text body Message text"
+        _pending_google_action = {
+            "kind": "send_email", "to": recipient, "subject": subject, "body": body
+        }
+        return (
+            f"Review this email before sending.\nTo: {recipient}\nSubject: {subject}\nBody: {body}\n"
+            "Nothing has been sent. To approve these exact details, say 'confirm send email'. Say 'cancel' to discard."
+        )
+
+    if normalized.startswith("send email"):
+        return "Use: send email to address@example.com subject Subject text body Message text"
+
+    event_match = re.fullmatch(
+        r"create calendar event (.+?) start (\S+) end (\S+)", command.strip(), flags=re.IGNORECASE
+    )
+    if event_match:
+        summary, start, end = (part.strip() for part in event_match.groups())
+        _pending_google_action = {
+            "kind": "create_event", "summary": summary, "start": start, "end": end
+        }
+        return (
+            f"Review this calendar event before creating it.\nTitle: {summary}\nStart: {start} (Asia/Colombo)\n"
+            f"End: {end} (Asia/Colombo)\nNothing has been created. To approve these exact details, "
+            "say 'confirm create calendar event'. Say 'cancel' to discard."
+        )
+
+    if normalized.startswith("create calendar event"):
+        return "Use: create calendar event Title start 2026-12-28T10:00 end 2026-12-28T11:00"
+
+    return None
+
+
 def process_command(command: str) -> tuple[str, bool]:
     """Process one user request and return (response, should_exit)."""
     text = (command or "").strip()
@@ -196,6 +314,10 @@ def process_command(command: str) -> tuple[str, bool]:
         return "Goodbye. JARVIS is shutting down.", True
 
     try:
+        google_response = handle_google_command(text)
+        if google_response is not None:
+            return google_response, False
+
         conversation_response = handle_conversation_command(text)
         if conversation_response is not None:
             return conversation_response, False

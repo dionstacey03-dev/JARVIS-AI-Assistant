@@ -68,9 +68,18 @@ Still outstanding for V3.2:
 - Add confirmation before any UI action that can change or submit data.
 
 ### V3.5 Integrations
-- Implement Gmail and Google Calendar using OAuth consent and least-privilege scopes.
-- Add token storage and revocation controls.
-- Preserve approval gates for sending or modifying external data.
+
+Gmail and Google Calendar local OAuth adapters implemented:
+- Add Google Desktop OAuth consent with Gmail read/send and Calendar events scopes.
+- Store refresh/access tokens only in the OS credential vault via keyring; fail closed when no secure backend is available.
+- Add Gmail snippet listing and Calendar event listing.
+- Add approval-gated email sending and calendar event creation with input validation.
+- Add token refresh, disconnect/revocation, optional dependencies, and setup/privacy documentation.
+
+Still outstanding:
+- Configure the user's Google OAuth Desktop client and complete real account consent.
+- Run live Gmail/Calendar read tests and a user-approved test send/event creation.
+- Add richer message search/thread reading and recurring-event support only after live validation.
 
 ### V3.6 Companion and mobile access
 - Add authenticated pairing, expiring sessions, and revocation.
