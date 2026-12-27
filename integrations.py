@@ -51,12 +51,12 @@ def send_whatsapp_message(to: str, message: str, *, user_approved: bool = False)
     version = os.getenv("WHATSAPP_API_VERSION", "v23.0")
     if not token or not phone_id:
         raise RuntimeError("Configure WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID first.")
-    if not re.fullmatch(r"\\d{5,30}", phone_id):
+    if not re.fullmatch(r"\d{5,30}", phone_id):
         raise ValueError("WHATSAPP_PHONE_NUMBER_ID must contain only digits.")
-    if not re.fullmatch(r"v\\d+\\.\\d+", version):
+    if not re.fullmatch(r"v\d+\.\d+", version):
         raise ValueError("WHATSAPP_API_VERSION must use the format vNN.N.")
-    recipient = re.sub(r"\\D", "", to or "")
-    if not re.fullmatch(r"[1-9]\\d{7,14}", recipient) or not message.strip():
+    recipient = re.sub(r"\D", "", to or "")
+    if not re.fullmatch(r"[1-9]\d{7,14}", recipient) or not message.strip():
         raise ValueError("Provide a valid international phone number and a non-empty message.")
     if len(message) > 4096:
         raise ValueError("WhatsApp text messages cannot exceed 4096 characters.")
