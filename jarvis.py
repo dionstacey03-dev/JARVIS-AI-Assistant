@@ -253,7 +253,7 @@ def handle_google_command(command: str) -> str | None:
             f"{item.get('subject') or '(no subject)'} — {item.get('from') or 'unknown sender'}: {item.get('snippet', '')}"
             for item in messages
         ]
-        return "Recent Gmail messages (snippets only):\\n" + "\\n".join(lines)
+        return "Recent Gmail messages (snippets only):\n" + "\n".join(lines)
 
     if normalized in {"upcoming calendar events", "show my calendar", "check my calendar"}:
         from google_integrations import list_calendar_events
@@ -263,10 +263,10 @@ def handle_google_command(command: str) -> str | None:
         if not events:
             return "No upcoming calendar events were found for the next seven days."
         lines = [f"{item.get('start', '')} — {item.get('summary') or '(no title)'}" for item in events]
-        return "Upcoming calendar events (next seven days):\\n" + "\\n".join(lines)
+        return "Upcoming calendar events (next seven days):\n" + "\n".join(lines)
 
     email_match = re.fullmatch(
-        r"send email to (\\S+) subject (.+?) body (.+)", command.strip(), flags=re.IGNORECASE
+        r"send email to (\S+) subject (.+?) body (.+)", command.strip(), flags=re.IGNORECASE
     )
     if email_match:
         recipient, subject, body = (part.strip() for part in email_match.groups())
@@ -276,7 +276,7 @@ def handle_google_command(command: str) -> str | None:
             "kind": "send_email", "to": recipient, "subject": subject, "body": body
         }
         return (
-            f"Review this email before sending.\\nTo: {recipient}\\nSubject: {subject}\\nBody: {body}\\n"
+            f"Review this email before sending.\nTo: {recipient}\nSubject: {subject}\nBody: {body}\n"
             "Nothing has been sent. To approve these exact details, say 'confirm send email'. Say 'cancel' to discard."
         )
 
@@ -284,7 +284,7 @@ def handle_google_command(command: str) -> str | None:
         return "Use: send email to address@example.com subject Subject text body Message text"
 
     event_match = re.fullmatch(
-        r"create calendar event (.+?) start (\\S+) end (\\S+)", command.strip(), flags=re.IGNORECASE
+        r"create calendar event (.+?) start (\S+) end (\S+)", command.strip(), flags=re.IGNORECASE
     )
     if event_match:
         summary, start, end = (part.strip() for part in event_match.groups())
@@ -292,8 +292,8 @@ def handle_google_command(command: str) -> str | None:
             "kind": "create_event", "summary": summary, "start": start, "end": end
         }
         return (
-            f"Review this calendar event before creating it.\\nTitle: {summary}\\nStart: {start} (Asia/Colombo)\\n"
-            f"End: {end} (Asia/Colombo)\\nNothing has been created. To approve these exact details, "
+            f"Review this calendar event before creating it.\nTitle: {summary}\nStart: {start} (Asia/Colombo)\n"
+            f"End: {end} (Asia/Colombo)\nNothing has been created. To approve these exact details, "
             "say 'confirm create calendar event'. Say 'cancel' to discard."
         )
 
