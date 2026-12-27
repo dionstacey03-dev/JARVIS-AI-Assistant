@@ -63,6 +63,16 @@ class ApprovalTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 integrations.send_whatsapp_message("+10000000000", "hello", user_approved=True)
 
+class GoogleIntegrationStatusTests(unittest.TestCase):
+    def test_google_status_uses_saved_authorization_state(self):
+        with patch.object(integrations, "google_integration_status", return_value={
+            "gmail": "authorization saved", "calendar": "not connected"
+        }):
+            status = integrations.integration_status()
+        self.assertEqual(status["gmail"], "authorization saved")
+        self.assertEqual(status["calendar"], "not connected")
+
+
 class MonitoringTests(unittest.TestCase):
     def test_snapshot_has_core_metrics(self):
         snapshot = system_monitor.get_system_snapshot()

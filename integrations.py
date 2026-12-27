@@ -11,10 +11,11 @@ import urllib.error
 import urllib.request
 
 def integration_status() -> dict[str, str]:
+    google = google_integration_status()
     return {
         "ollama": "configured" if os.getenv("OLLAMA_HOST") or _ollama_available_hint() else "local service expected",
-        "gmail": "credentials configured" if os.getenv("GOOGLE_OAUTH_CLIENT_ID") and os.getenv("GOOGLE_OAUTH_CLIENT_SECRET") else "not connected",
-        "calendar": "credentials configured" if os.getenv("GOOGLE_OAUTH_CLIENT_ID") and os.getenv("GOOGLE_OAUTH_CLIENT_SECRET") else "not connected",
+        "gmail": google.get("gmail", "not connected"),
+        "calendar": google.get("calendar", "not connected"),
         "whatsapp": "configured" if all(os.getenv(k) for k in ("WHATSAPP_ACCESS_TOKEN", "WHATSAPP_PHONE_NUMBER_ID")) else "not connected",
     }
 
