@@ -60,8 +60,8 @@ class CompanionSecurityTests(unittest.TestCase):
                 )""")
                 db.execute("INSERT INTO action_runs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (
                     "a1", 1, "send_email", "succeeded",
-                    json.dumps({"to": "[REDACTED]", "body": "[REDACTED]"}),
-                    json.dumps({"message_id": "[REDACTED]"}), None,
+                    json.dumps({"to": "person@example.com", "body": "private message body"}),
+                    json.dumps({"message_id": "secret-id"}), None,
                     "2026-12-27T10:00:00+00:00", "2026-12-27T10:00:01+00:00"
                 ))
             token = "x" * 48
