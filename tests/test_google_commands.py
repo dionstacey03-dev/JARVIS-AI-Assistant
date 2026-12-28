@@ -1,5 +1,6 @@
 """Tests for desktop/voice Google command routing and one-turn approvals."""
 import unittest
+from datetime import datetime, timedelta
 from unittest.mock import patch
 
 import jarvis
@@ -69,7 +70,10 @@ class GoogleCommandTests(unittest.TestCase):
         args = execute.call_args.args[1]
         self.assertEqual(execute.call_args.args[0], "list_calendar_events")
         self.assertEqual(args["time_zone"], "Asia/Colombo")
-        self.assertTrue(args["time_min"].startswith("2026-12-28"))
+        start = datetime.fromisoformat(args["time_min"])
+        end = datetime.fromisoformat(args["time_max"])
+        self.assertEqual(end - start, timedelta(days=7))
+        self.assertIsNotNone(start.tzinfo)
         self.assertIn("No upcoming calendar events", response)
 
     def test_connect_gmail_starts_local_consent_flow(self):

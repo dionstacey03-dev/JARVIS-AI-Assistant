@@ -27,6 +27,13 @@ class ActionExecutorTests(unittest.TestCase):
                                      time_zone="Asia/Colombo", max_results=20)
         self.assertEqual(result, [])
 
+    def test_read_executor_checks_cancellation_before_accessing_google(self):
+        event = threading.Event(); event.set()
+        with patch("google_integrations.list_gmail_messages") as read:
+            with self.assertRaises(ActionCancelled):
+                build_default_executors()["list_gmail_messages"]({"max_results":"10"}, event)
+        read.assert_not_called()
+
     def test_email_executor_checks_cancellation_before_sending(self):
         event = threading.Event(); event.set()
         with patch("integrations.send_gmail_message") as send:

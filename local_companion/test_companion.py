@@ -30,6 +30,19 @@ class CompanionSecurityTests(unittest.TestCase):
                 companion.require_token("Bearer short")
             self.assertEqual(raised.exception.status_code, 503)
 
+    def test_action_history_redacts_calendar_window_and_gmail_snippets(self):
+        value = {
+            "time_min": "2026-12-28T10:00+05:30",
+            "from": "person@example.com",
+            "snippet": "Private message preview",
+            "max_results": 10,
+        }
+        redacted = companion._redact_history_value(value)
+        self.assertEqual(redacted["time_min"], "[REDACTED]")
+        self.assertEqual(redacted["from"], "[REDACTED]")
+        self.assertEqual(redacted["snippet"], "[REDACTED]")
+        self.assertEqual(redacted["max_results"], 10)
+
     def test_valid_token_is_accepted(self):
         secret = "x" * 48
         with patch.object(companion, "TOKEN", secret):

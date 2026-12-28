@@ -23,6 +23,13 @@ class ActionPlanTests(unittest.TestCase):
             with self.subTest(count=count), self.assertRaises(ValueError):
                 orchestrator.create_action_plan("list_gmail_messages", {"max_results":count})
 
+    def test_calendar_read_plan_rejects_unknown_timezone(self):
+        with self.assertRaises(ValueError):
+            orchestrator.create_action_plan("list_calendar_events", {
+                "time_min":"2026-12-28T10:00+05:30", "time_max":"2026-12-28T11:00+05:30",
+                "time_zone":"Pacific/Honolulu"
+            })
+
     def test_calendar_read_plan_requires_timezone_and_forward_window(self):
         with self.assertRaises(ValueError):
             orchestrator.create_action_plan("list_calendar_events", {
