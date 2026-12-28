@@ -8,7 +8,7 @@ psutil>=5.9.0
 Pillow>=13.0.0
 
 # Neural text-to-speech and audio playback
-edge-tts>=6.1.0
+edge-tts>=7.4.2
 pygame>=2.6.1
 
 # IANA time zone database (needed on Windows for zoneinfo)
