@@ -4,7 +4,7 @@ SpeechRecognition>=3.10.4
 PyAudio>=0.2.14
 
 # Desktop utilities and screen vision
-psutil>=5.9.0
+psutil>=7.2.2
 Pillow>=13.0.0
 
 # Neural text-to-speech and audio playback
