@@ -11,7 +11,7 @@ from typing import Any, Callable, Mapping
 
 ACTION_LOG_FILE = Path(__file__).parent / "data" / "action_runs.sqlite3"
 MAX_ARGUMENT_LENGTH = 4000
-SENSITIVE_KEYS = ("token", "secret", "password", "authorization", "api_key", "body", "message", "recipient", "email", "to", "subject", "summary", "start", "end", "question", "event_id")
+SENSITIVE_KEYS = ("token", "secret", "password", "authorization", "api_key", "body", "message", "recipient", "email", "to", "from", "snippet", "subject", "summary", "start", "end", "time_min", "time_max", "question", "event_id")
 
 @dataclass(frozen=True)
 class PlannedAction:
@@ -39,6 +39,8 @@ class ActionTimeoutError(TimeoutError):
 SAFE_ACTIONS = {
     "open_application": PlannedAction("open_application", "Open an allow-listed desktop application", False, False),
     "get_status": PlannedAction("get_status", "Read a local assistant status value", False, True),
+    "list_gmail_messages": PlannedAction("list_gmail_messages", "Read recent Gmail message snippets", False, True),
+    "list_calendar_events": PlannedAction("list_calendar_events", "Read calendar events in a bounded time window", False, True),
     "send_message": PlannedAction("send_message", "Send a message to an external recipient", True, False),
     "send_whatsapp": PlannedAction("send_whatsapp", "Send a WhatsApp message", True, False),
     "analyze_screen": PlannedAction("analyze_screen", "Capture and analyze the current screen locally", True, False),
@@ -49,6 +51,8 @@ SAFE_ACTIONS = {
 }
 _ARGUMENTS = {
     "open_application": {"app"}, "get_status": {"scope"},
+    "list_gmail_messages": {"max_results"},
+    "list_calendar_events": {"time_min", "time_max", "time_zone"},
     "send_message": {"recipient", "message"},
     "send_whatsapp": {"recipient", "message"},
     "analyze_screen": {"question"},
@@ -107,6 +111,26 @@ def create_action_plan(name: str, arguments: Mapping[str, Any]) -> ActionPlan:
         supplied["scope"] = supplied["scope"].casefold()
         if supplied["scope"] not in _ALLOWED_STATUS_SCOPES:
             raise ValueError("Status scope is not allow-listed")
+    if name == "list_gmail_messages":
+        try:
+            max_results = int(supplied["max_results"])
+        except ValueError as exc:
+            raise ValueError("max_results must be an integer between 1 and 50") from exc
+        if not 1 <= max_results <= 50:
+            raise ValueError("max_results must be an integer between 1 and 50")
+        supplied["max_results"] = str(max_results)
+    if name == "list_calendar_events":
+        try:
+            start = datetime.fromisoformat(supplied["time_min"])
+            end = datetime.fromisoformat(supplied["time_max"])
+        except ValueError as exc:
+            raise ValueError("Calendar time window must use ISO 8601 date-time values") from exc
+        if start.tzinfo is None or end.tzinfo is None:
+            raise ValueError("Calendar time window must include an explicit timezone")
+        if end <= start:
+            raise ValueError("Calendar end time must be later than start time")
+        if supplied["time_zone"] not in {"Asia/Colombo", "UTC"}:
+            raise ValueError("Calendar timezone is not allow-listed")
     if name == "delete_data" and supplied["target"] not in _ALLOWED_DELETE_TARGETS:
         raise ValueError("Delete target is not allow-listed")
     return ActionPlan(str(uuid.uuid4()), action.name, action.description, MappingProxyType(supplied),

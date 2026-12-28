@@ -39,6 +39,20 @@ def _get_status(args: dict[str, str], cancel_event: Event) -> Any:
     from integrations import integration_status
     return integration_status()
 
+
+def _list_gmail_messages(args: dict[str, str], cancel_event: Event) -> Any:
+    _check_cancelled(cancel_event)
+    from google_integrations import list_gmail_messages
+    return list_gmail_messages(max_results=int(args["max_results"]))
+
+def _list_calendar_events(args: dict[str, str], cancel_event: Event) -> Any:
+    _check_cancelled(cancel_event)
+    from google_integrations import list_calendar_events
+    return list_calendar_events(
+        args["time_min"], args["time_max"],
+        time_zone=args["time_zone"], max_results=20,
+    )
+
 def build_default_executors() -> dict[str, Any]:
     """Return only explicitly implemented, application-owned action executors."""
     return {
@@ -48,4 +62,6 @@ def build_default_executors() -> dict[str, Any]:
         "analyze_screen": _analyze_screen,
         "extract_screen_text": _extract_screen_text,
         "get_status": _get_status,
+        "list_gmail_messages": _list_gmail_messages,
+        "list_calendar_events": _list_calendar_events,
     }

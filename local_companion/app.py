@@ -102,7 +102,7 @@ async def health():
 _SENSITIVE_HISTORY_KEYS = (
     "token", "secret", "password", "authorization", "api_key", "body",
     "message", "recipient", "email", "to", "subject", "summary",
-    "start", "end", "question", "event_id",
+    "start", "end", "time_min", "time_max", "from", "snippet", "question", "event_id",
 )
 
 
