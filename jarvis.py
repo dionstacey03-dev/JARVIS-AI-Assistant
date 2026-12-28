@@ -280,8 +280,7 @@ def handle_google_command(command: str) -> str | None:
         return f"Gmail: {status['gmail']}. Google Calendar: {status['calendar']}."
 
     if normalized in {"check email", "check my email", "show recent emails", "list recent emails"}:
-        from google_integrations import list_gmail_messages
-        messages = list_gmail_messages(max_results=10)
+        messages = _execute_approved_action("list_gmail_messages", {"max_results": "10"})
         if not messages:
             return "No Gmail messages were found."
         lines = [
@@ -291,10 +290,13 @@ def handle_google_command(command: str) -> str | None:
         return "Recent Gmail messages (snippets only):\n" + "\n".join(lines)
 
     if normalized in {"upcoming calendar events", "show my calendar", "check my calendar"}:
-        from google_integrations import list_calendar_events
         start = datetime.now(ZoneInfo("Asia/Colombo"))
         end = start + timedelta(days=7)
-        events = list_calendar_events(start.isoformat(), end.isoformat(), time_zone="Asia/Colombo")
+        events = _execute_approved_action("list_calendar_events", {
+            "time_min": start.isoformat(),
+            "time_max": end.isoformat(),
+            "time_zone": "Asia/Colombo",
+        })
         if not events:
             return "No upcoming calendar events were found for the next seven days."
         lines = [f"{item.get('start', '')} — {item.get('summary') or '(no title)'}" for item in events]

@@ -7,7 +7,32 @@ from orchestrator import ActionCancelled
 class ActionExecutorTests(unittest.TestCase):
     def test_registry_contains_only_supported_application_executors(self):
         registry = build_default_executors()
-        self.assertTrue({"send_email","create_calendar_event","send_whatsapp","analyze_screen","extract_screen_text","get_status"}.issubset(registry))
+        self.assertTrue({"send_email","create_calendar_event","send_whatsapp","analyze_screen","extract_screen_text","get_status","list_gmail_messages","list_calendar_events"}.issubset(registry))
+
+    def test_gmail_read_executor_uses_bounded_query(self):
+        event = threading.Event()
+        with patch("google_integrations.list_gmail_messages", return_value=[{"subject":"Hello"}]) as read:
+            result = build_default_executors()["list_gmail_messages"]({"max_results":"10"}, event)
+        read.assert_called_once_with(max_results=10)
+        self.assertEqual(result, [{"subject":"Hello"}])
+
+    def test_calendar_read_executor_uses_explicit_window_and_timezone(self):
+        event = threading.Event()
+        args = {"time_min":"2026-12-28T00:00:00+05:30",
+                "time_max":"2027-01-04T00:00:00+05:30",
+                "time_zone":"Asia/Colombo"}
+        with patch("google_integrations.list_calendar_events", return_value=[]) as read:
+            result = build_default_executors()["list_calendar_events"](args, event)
+        read.assert_called_once_with(args["time_min"], args["time_max"],
+                                     time_zone="Asia/Colombo", max_results=20)
+        self.assertEqual(result, [])
+
+    def test_read_executor_checks_cancellation_before_accessing_google(self):
+        event = threading.Event(); event.set()
+        with patch("google_integrations.list_gmail_messages") as read:
+            with self.assertRaises(ActionCancelled):
+                build_default_executors()["list_gmail_messages"]({"max_results":"10"}, event)
+        read.assert_not_called()
 
     def test_email_executor_checks_cancellation_before_sending(self):
         event = threading.Event(); event.set()

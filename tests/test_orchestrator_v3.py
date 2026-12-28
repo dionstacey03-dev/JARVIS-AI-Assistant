@@ -13,6 +13,44 @@ class ActionPlanTests(unittest.TestCase):
         self.assertTrue(plan.requires_approval)
         with self.assertRaises(ValueError):
             orchestrator.create_action_plan("send_email", {"to":"x","subject":"y","body":"z","shell":"bad"})
+    def test_gmail_read_plan_is_non_approvable_and_retry_safe(self):
+        plan = orchestrator.create_action_plan("list_gmail_messages", {"max_results":"10"})
+        self.assertFalse(plan.requires_approval)
+        self.assertTrue(plan.retry_safe)
+
+    def test_gmail_read_plan_rejects_unbounded_result_counts(self):
+        for count in ("0", "51", "many"):
+            with self.subTest(count=count), self.assertRaises(ValueError):
+                orchestrator.create_action_plan("list_gmail_messages", {"max_results":count})
+
+    def test_calendar_read_plan_is_non_approvable_and_retry_safe(self):
+        plan = orchestrator.create_action_plan("list_calendar_events", {
+            "time_min":"2026-12-28T10:00:00+05:30",
+            "time_max":"2026-12-29T10:00:00+05:30",
+            "time_zone":"Asia/Colombo",
+        })
+        self.assertFalse(plan.requires_approval)
+        self.assertTrue(plan.retry_safe)
+
+    def test_calendar_read_plan_rejects_unknown_timezone(self):
+        with self.assertRaises(ValueError):
+            orchestrator.create_action_plan("list_calendar_events", {
+                "time_min":"2026-12-28T10:00+05:30", "time_max":"2026-12-28T11:00+05:30",
+                "time_zone":"Pacific/Honolulu"
+            })
+
+    def test_calendar_read_plan_requires_timezone_and_forward_window(self):
+        with self.assertRaises(ValueError):
+            orchestrator.create_action_plan("list_calendar_events", {
+                "time_min":"2026-12-28T10:00", "time_max":"2026-12-28T11:00",
+                "time_zone":"Asia/Colombo"
+            })
+        with self.assertRaises(ValueError):
+            orchestrator.create_action_plan("list_calendar_events", {
+                "time_min":"2026-12-28T11:00+05:30", "time_max":"2026-12-28T10:00+05:30",
+                "time_zone":"Asia/Colombo"
+            })
+
     def test_application_allowlist_rejects_arbitrary_application(self):
         with self.assertRaises(ValueError):
             orchestrator.create_action_plan("open_application", {"app":"powershell"})
@@ -33,6 +71,22 @@ class ActionExecutionTests(unittest.TestCase):
             orchestrator.execute_action(plan, {"send_email":executor}, journal=self.journal)
         executor.assert_not_called()
         self.assertEqual(self.journal.list_history(), [])
+    def test_read_action_can_execute_without_approval_and_redacts_private_results(self):
+        plan = orchestrator.create_action_plan("list_gmail_messages", {"max_results":"10"})
+        result = orchestrator.execute_action(
+            plan,
+            {"list_gmail_messages": lambda args, cancel: [
+                {"subject":"Private subject", "from":"person@example.com", "snippet":"Private snippet"}
+            ]},
+            journal=self.journal,
+        )
+        self.assertEqual(result[0]["subject"], "Private subject")
+        record = self.journal.list_history()[0]
+        self.assertEqual(record["status"], "succeeded")
+        self.assertEqual(record["result"][0]["subject"], "[REDACTED]")
+        self.assertEqual(record["result"][0]["from"], "[REDACTED]")
+        self.assertEqual(record["result"][0]["snippet"], "[REDACTED]")
+
     def test_success_is_logged_with_sensitive_values_redacted(self):
         plan = orchestrator.create_action_plan("send_email", {"to":"person@example.com","subject":"Hello","body":"private body"})
         result = orchestrator.execute_action(plan, {"send_email":lambda args,cancel:{"message_id":"m-1","body":"private body"}},
