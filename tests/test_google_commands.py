@@ -76,6 +76,16 @@ class GoogleCommandTests(unittest.TestCase):
         self.assertIsNotNone(start.tzinfo)
         self.assertIn("No upcoming calendar events", response)
 
+    def test_verify_integrations_runs_read_only_live_checks(self):
+        with patch("integrations.verify_external_integrations", return_value={
+            "gmail":"authenticated", "calendar":"authenticated",
+            "whatsapp":"authenticated"
+        }) as verify:
+            response = jarvis.handle_google_command("verify integrations")
+        verify.assert_called_once_with()
+        self.assertIn("Gmail: authenticated", response)
+        self.assertIn("WhatsApp: authenticated", response)
+
     def test_connect_gmail_starts_local_consent_flow(self):
         with patch("google_integrations.connect_google", return_value="Gmail connected") as connect:
             self.assertEqual(jarvis.handle_google_command("connect gmail"), "Gmail connected")
