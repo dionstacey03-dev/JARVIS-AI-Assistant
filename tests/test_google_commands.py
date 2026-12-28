@@ -55,6 +55,23 @@ class GoogleCommandTests(unittest.TestCase):
         })
         self.assertIn("Calendar event created", result)
 
+    def test_check_email_routes_through_read_only_action_journal(self):
+        with patch("jarvis._execute_approved_action", return_value=[
+            {"subject":"Project update","from":"a@example.com","snippet":"Ready"}
+        ]) as execute:
+            response = jarvis.handle_google_command("check email")
+        execute.assert_called_once_with("list_gmail_messages", {"max_results":"10"})
+        self.assertIn("Project update", response)
+
+    def test_calendar_read_routes_through_action_journal_with_colombo_window(self):
+        with patch("jarvis._execute_approved_action", return_value=[]) as execute:
+            response = jarvis.handle_google_command("upcoming calendar events")
+        args = execute.call_args.args[1]
+        self.assertEqual(execute.call_args.args[0], "list_calendar_events")
+        self.assertEqual(args["time_zone"], "Asia/Colombo")
+        self.assertTrue(args["time_min"].startswith("2026-12-28"))
+        self.assertIn("No upcoming calendar events", response)
+
     def test_connect_gmail_starts_local_consent_flow(self):
         with patch("google_integrations.connect_google", return_value="Gmail connected") as connect:
             self.assertEqual(jarvis.handle_google_command("connect gmail"), "Gmail connected")
