@@ -99,10 +99,14 @@ Gmail and Google Calendar local OAuth adapters implemented:
 - Add Gmail snippet listing and Calendar event listing.
 - Add approval-gated email sending and calendar event creation with input validation.
 - Add token refresh, disconnect/revocation, optional dependencies, and setup/privacy documentation.
+- Add read-only live OAuth verification for Gmail profile and the primary Calendar.
+- Add read-only Meta WhatsApp phone-number token verification and a verify integrations desktop command.
+- Ensure diagnostics never send email/WhatsApp messages, create calendar events, or print credentials.
 
 Still outstanding:
-- Configure the user's Google OAuth Desktop client and complete real account consent.
-- Run live Gmail/Calendar read tests and a user-approved test send/event creation.
+- Configure the user's Google OAuth Desktop client and complete real account consent on the target PC.
+- Configure a Meta WhatsApp Cloud API token and phone-number ID on the target PC.
+- Run the live diagnostic command with the user's locally stored credentials, then separately perform only user-approved test sends/event creation.
 - Add richer message search/thread reading and recurring-event support only after live validation.
 
 ### V3.6 Companion and mobile access

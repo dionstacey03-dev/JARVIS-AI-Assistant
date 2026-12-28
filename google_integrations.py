@@ -126,6 +126,17 @@ def google_service_status() -> dict[str, str]:
     return statuses
 
 
+def verify_google_connection(service: str) -> str:
+    """Verify saved Google OAuth with a harmless read-only API request."""
+    if service == "gmail":
+        _google_service("gmail").users().getProfile(userId="me").execute()
+    elif service == "calendar":
+        _google_service("calendar").calendars().get(calendarId="primary").execute()
+    else:
+        raise ValueError("service must be gmail or calendar")
+    return "authenticated"
+
+
 def disconnect_google(service: str) -> bool:
     """Revoke a saved Google token where possible, then remove it from the OS vault."""
     _scopes(service)
