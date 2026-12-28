@@ -24,13 +24,13 @@ class GoogleLiveDiagnosticTests(unittest.TestCase):
         execute = MagicMock(return_value={"id":"primary"})
         request = MagicMock()
         request.execute = execute
-        calendars = MagicMock()
-        calendars.get.return_value = request
+        events = MagicMock()
+        events.list.return_value = request
         service = MagicMock()
-        service.calendars.return_value = calendars
+        service.events.return_value = events
         with patch.object(google, "_google_service", return_value=service):
             self.assertEqual(google.verify_google_connection("calendar"), "authenticated")
-        calendars.get.assert_called_once_with(calendarId="primary")
+        events.list.assert_called_once_with(calendarId="primary", maxResults=1, singleEvents=True)
 
     def test_google_verification_rejects_unknown_service(self):
         with self.assertRaises(ValueError):
