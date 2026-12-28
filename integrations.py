@@ -1,8 +1,7 @@
 """Optional external integrations with explicit configuration and approval gates.
 
-This module never stores credentials in source code. Gmail and Calendar are reported
-as configuration-ready only; their OAuth adapters are intentionally opt-in follow-up
-work rather than silently using a user's account.
+Credentials are never stored in source code. Live diagnostics use read-only endpoints
+and never send messages or create calendar events.
 """
 from __future__ import annotations
 import json
@@ -30,6 +29,46 @@ def google_integration_status() -> dict[str, str]:
         return google_service_status()
     except Exception:
         return {"gmail": "not connected", "calendar": "not connected"}
+
+
+def verify_whatsapp_connection() -> str:
+    """Verify the configured Meta phone-number token with a read-only GET request."""
+    token = os.getenv("WHATSAPP_ACCESS_TOKEN", "").strip()
+    phone_id = os.getenv("WHATSAPP_PHONE_NUMBER_ID", "").strip()
+    version = os.getenv("WHATSAPP_API_VERSION", "v23.0").strip()
+    if not token or not phone_id:
+        return "not configured"
+    if not re.fullmatch(r"\d{5,30}", phone_id) or not re.fullmatch(r"v\d+\.\d+", version):
+        return "invalid configuration"
+    request = urllib.request.Request(
+        f"https://graph.facebook.com/{version}/{phone_id}?fields=id",
+        headers={"Authorization": f"Bearer {token}"},
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            data = json.loads(response.read().decode("utf-8"))
+        return "authenticated" if str(data.get("id", "")) == phone_id else "verification failed"
+    except urllib.error.HTTPError as error:
+        if error.code in (401, 403):
+            return "authentication failed"
+        return "verification failed"
+    except (urllib.error.URLError, TimeoutError, ValueError, OSError):
+        return "verification failed"
+
+
+def verify_external_integrations() -> dict[str, str]:
+    """Run read-only credential/API checks for Gmail, Calendar, and WhatsApp."""
+    from google_integrations import verify_google_connection
+    results = {}
+    for service in ("gmail", "calendar"):
+        try:
+            results[service] = verify_google_connection(service)
+        except Exception as error:
+            message = str(error).casefold()
+            results[service] = "not connected" if "not connected" in message or "credential vault" in message else "verification failed"
+    results["whatsapp"] = verify_whatsapp_connection()
+    return results
 
 
 def send_gmail_message(to: str, subject: str, body: str, *, user_approved: bool = False) -> dict[str, str]:

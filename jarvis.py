@@ -279,6 +279,17 @@ def handle_google_command(command: str) -> str | None:
             return f"Google Calendar: {status['calendar']}."
         return f"Gmail: {status['gmail']}. Google Calendar: {status['calendar']}."
 
+    if normalized in {"verify integrations", "verify google and whatsapp", "test integrations"}:
+        from integrations import verify_external_integrations
+        status = verify_external_integrations()
+        return (
+            "Live integration checks (read-only): "
+            f"Gmail: {status['gmail']}; "
+            f"Google Calendar: {status['calendar']}; "
+            f"WhatsApp: {status['whatsapp']}. "
+            "No messages were sent and no calendar events were created."
+        )
+
     if normalized in {"check email", "check my email", "show recent emails", "list recent emails"}:
         messages = _execute_approved_action("list_gmail_messages", {"max_results": "10"})
         if not messages:
