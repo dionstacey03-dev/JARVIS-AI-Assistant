@@ -67,9 +67,9 @@ class WhatsAppLiveDiagnosticTests(unittest.TestCase):
             "WHATSAPP_ACCESS_TOKEN":"test-token",
             "WHATSAPP_PHONE_NUMBER_ID":"12345",
         }), patch("integrations.urllib.request.urlopen", side_effect=error):
-            with self.assertRaisesRegex(RuntimeError, "authentication failed") as raised:
-                integrations.verify_whatsapp_connection()
-            self.assertNotIn("test-token", str(raised.exception))
+            result = integrations.verify_whatsapp_connection()
+        self.assertEqual(result, "authentication failed")
+        self.assertNotIn("test-token", result)
 
 
 class IntegrationDiagnosticSummaryTests(unittest.TestCase):
