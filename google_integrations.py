@@ -131,7 +131,7 @@ def verify_google_connection(service: str) -> str:
     if service == "gmail":
         _google_service("gmail").users().getProfile(userId="me").execute()
     elif service == "calendar":
-        _google_service("calendar").calendars().get(calendarId="primary").execute()
+        _google_service("calendar").events().list(calendarId="primary", maxResults=1, singleEvents=True).execute()
     else:
         raise ValueError("service must be gmail or calendar")
     return "authenticated"
