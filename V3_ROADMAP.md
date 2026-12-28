@@ -68,12 +68,14 @@ Implemented in the safe orchestration foundation:
 - Add a local SQLite execution journal with sensitive argument/result redaction.
 - Add bounded retries only for explicitly retry-safe actions.
 - Add cooperative cancellation and bounded execution timeouts; executors must poll the supplied cancellation event.
-- Add tests for allowlists, approval-before-execution, redaction, retries, cancellation, and timeouts.
+- Route Gmail sends, Calendar event creation, WhatsApp sends, screen-vision, and OCR through registered application-owned executors after one-turn exact-detail approval.
+- Route read-only Gmail snippets and Calendar event windows through registered executors without write approval; cap Gmail results and validate timezone-aware Calendar ranges.
+- Add an authenticated, loopback-only read endpoint and dashboard Activity panel for redacted action history.
+- Add tests for allowlists, approval-before-execution, read/write separation, redaction, retries, cancellation, timeouts, and integration routing.
 
 Still outstanding:
-- Route approved Gmail, Calendar, WhatsApp, screen-vision, and OCR commands through registered application-owned executors and the local action journal.
-- Add an authenticated, loopback-only read endpoint and dashboard Activity panel for the redacted action history.
 - Add a richer approval queue and cancellation controls in the desktop UI; the current dashboard Activity panel is read-only.
+- Add live Gmail/Calendar/WhatsApp account validation using user-owned credentials and explicit user-approved test actions.
 
 ### V3.4 Desktop intelligence
 

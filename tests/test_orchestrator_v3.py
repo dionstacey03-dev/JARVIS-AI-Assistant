@@ -23,6 +23,15 @@ class ActionPlanTests(unittest.TestCase):
             with self.subTest(count=count), self.assertRaises(ValueError):
                 orchestrator.create_action_plan("list_gmail_messages", {"max_results":count})
 
+    def test_calendar_read_plan_is_non_approvable_and_retry_safe(self):
+        plan = orchestrator.create_action_plan("list_calendar_events", {
+            "time_min":"2026-12-28T10:00:00+05:30",
+            "time_max":"2026-12-29T10:00:00+05:30",
+            "time_zone":"Asia/Colombo",
+        })
+        self.assertFalse(plan.requires_approval)
+        self.assertTrue(plan.retry_safe)
+
     def test_calendar_read_plan_rejects_unknown_timezone(self):
         with self.assertRaises(ValueError):
             orchestrator.create_action_plan("list_calendar_events", {
