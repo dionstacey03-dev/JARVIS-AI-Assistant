@@ -32,10 +32,13 @@ return {1, ttl}
 
 
 def shared_rate_limit_configured() -> bool:
-    return bool(
-        os.getenv("UPSTASH_REDIS_REST_URL", "").strip()
-        and os.getenv("UPSTASH_REDIS_REST_TOKEN", "").strip()
-    )
+    if not os.getenv("UPSTASH_REDIS_REST_TOKEN", "").strip():
+        return False
+    try:
+        _validated_upstash_url()
+    except HTTPException:
+        return False
+    return True
 
 
 def _validated_upstash_url() -> str:
