@@ -15,9 +15,42 @@ ACCESS_TOKEN = os.getenv("JARVIS_API_ACCESS_TOKEN", "")
 RATE_LIMIT_MAX_REQUESTS = 20
 RATE_LIMIT_WINDOW_SECONDS = 900
 _rate_limit = {"count": 0, "reset_at": 0.0}
-# Protect the in-process counter from concurrent requests handled by worker threads.
-# This remains a per-process safeguard, not a distributed/multi-instance rate limiter.
 _rate_limit_lock = threading.Lock()
+
+# Atomic fixed-window counter. All Vercel instances share this one Redis key.
+_SHARED_LIMIT_SCRIPT = """
+local count = redis.call('INCR', KEYS[1])
+if count == 1 then
+  redis.call('PEXPIRE', KEYS[1], ARGV[2])
+end
+local ttl = redis.call('PTTL', KEYS[1])
+if count > tonumber(ARGV[1]) then
+  return {0, ttl}
+end
+return {1, ttl}
+"""
+
+
+def shared_rate_limit_configured() -> bool:
+    return bool(
+        os.getenv("UPSTASH_REDIS_REST_URL", "").strip()
+        and os.getenv("UPSTASH_REDIS_REST_TOKEN", "").strip()
+    )
+
+
+def _validated_upstash_url() -> str:
+    url = os.getenv("UPSTASH_REDIS_REST_URL", "").strip().rstrip("/")
+    parsed = urlsplit(url)
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or parsed.username
+        or parsed.password
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise HTTPException(status_code=503, detail="Shared rate limiting is misconfigured.")
+    return url
 
 
 def validated_provider_base_url() -> str:
@@ -44,9 +77,9 @@ def verify_cloud_access(authorization: str | None) -> None:
     if not authorization or not hmac.compare_digest(authorization, expected):
         raise HTTPException(status_code=401, detail="A valid JARVIS cloud access token is required.")
 
-    # Keep the check-and-increment operation atomic under concurrent requests.
-    # The counter is still local to this Python process; production deployments
-    # with multiple instances must enforce a shared limit at the edge or in Redis.
+
+def enforce_local_rate_limit() -> None:
+    """Development-only fallback; not safe as a multi-instance production limit."""
     with _rate_limit_lock:
         now = time.monotonic()
         if now >= _rate_limit["reset_at"]:
@@ -56,6 +89,41 @@ def verify_cloud_access(authorization: str | None) -> None:
             retry_after = max(1, int(_rate_limit["reset_at"] - now))
             raise HTTPException(status_code=429, detail="Cloud request limit reached. Try again later.", headers={"Retry-After": str(retry_after)})
         _rate_limit["count"] += 1
+
+
+async def enforce_cloud_rate_limit() -> None:
+    """Use Upstash's atomic Redis script in hosted deployments; fail closed on errors."""
+    url = os.getenv("UPSTASH_REDIS_REST_URL", "").strip()
+    token = os.getenv("UPSTASH_REDIS_REST_TOKEN", "").strip()
+    if not url and not token:
+        if os.getenv("VERCEL", "").lower() == "1":
+            raise HTTPException(status_code=503, detail="Shared rate limiting is required. Configure UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN.")
+        enforce_local_rate_limit()
+        return
+    if not url or not token:
+        raise HTTPException(status_code=503, detail="Shared rate limiting is misconfigured.")
+
+    safe_url = _validated_upstash_url()
+    key = "jarvis:cloud:rate-limit:v1"
+    window_ms = RATE_LIMIT_WINDOW_SECONDS * 1000
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(5.0, connect=3.0)) as client:
+            response = await client.post(
+                safe_url,
+                headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+                json=["EVAL", _SHARED_LIMIT_SCRIPT, "1", key, str(RATE_LIMIT_MAX_REQUESTS), str(window_ms)],
+            )
+            response.raise_for_status()
+            result = response.json().get("result")
+            if not isinstance(result, list) or len(result) != 2:
+                raise ValueError("Unexpected Redis rate-limit response")
+            allowed, ttl_ms = int(result[0]), int(result[1])
+    except (httpx.HTTPError, ValueError, TypeError, KeyError):
+        raise HTTPException(status_code=503, detail="Shared rate limiting is temporarily unavailable; cloud requests are blocked for safety.")
+
+    if allowed != 1:
+        retry_after = max(1, (max(0, ttl_ms) + 999) // 1000)
+        raise HTTPException(status_code=429, detail="Cloud request limit reached. Try again later.", headers={"Retry-After": str(retry_after)})
 
 
 app = FastAPI(title="JARVIS API", version="2.2.0", description="Cloud gateway for the JARVIS hybrid assistant")
@@ -88,7 +156,10 @@ async def health():
 
 @app.get("/api/status")
 async def status():
+    shared_limit_ready = shared_rate_limit_configured()
     cloud_configured = bool(os.getenv("OPENAI_API_KEY", "").strip()) and len(ACCESS_TOKEN) >= 32
+    if os.getenv("VERCEL", "").lower() == "1" and not shared_limit_ready:
+        cloud_configured = False
     try:
         validated_provider_base_url()
     except HTTPException:
@@ -101,6 +172,7 @@ async def status():
         "cloud_provider": os.getenv("JARVIS_PROVIDER", "openai-compatible"),
         "cloud_model": os.getenv("JARVIS_MODEL", "gpt-4o-mini"),
         "cloud_configured": cloud_configured,
+        "shared_rate_limit_configured": shared_limit_ready,
         "local_companion": "browser-to-loopback-only",
         "capabilities": {
             "cloud_chat": cloud_configured,
@@ -115,6 +187,7 @@ async def status():
 @app.post("/api/chat")
 async def chat(payload: ChatRequest, authorization: str | None = Header(default=None)):
     verify_cloud_access(authorization)
+    await enforce_cloud_rate_limit()
     """Cloud-only completion endpoint.
 
     Local Ollama fallback is deliberately handled by the browser talking to a
